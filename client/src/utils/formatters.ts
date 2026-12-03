@@ -28,3 +28,12 @@ export function formatUptime(seconds?: number): string {
 
   return parts.join(' ');
 }
+
+/**
+ * Formats an ISO timestamp as a localized date and time (e.g. "3 Dec 2026, 14:05").
+ */
+export function formatTimestamp(iso: string): string {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(iso),
+  );
+}

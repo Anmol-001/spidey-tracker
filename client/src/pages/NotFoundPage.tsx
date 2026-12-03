@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { AlertOctagon, Home } from 'lucide-react';
-import { Button } from '../components/ui/Button';
+import { buttonClass } from '../components/ui/Button';
 
 export const NotFoundPage: React.FC = () => {
   return (
@@ -19,11 +19,9 @@ export const NotFoundPage: React.FC = () => {
         </p>
       </div>
 
-      <Link to="/">
-        <Button variant="primary" size="md">
-          <Home className="h-4 w-4 mr-2" />
-          Return to Command Center
-        </Button>
+      <Link to="/" className={buttonClass()}>
+        <Home className="h-4 w-4" aria-hidden="true" />
+        Return to Command Center
       </Link>
     </div>
   );

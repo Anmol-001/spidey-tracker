@@ -2,6 +2,7 @@ import React from 'react';
 import { Outlet } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
+import { RealtimeNotifications } from '../features/incidents/components/RealtimeNotifications';
 
 export const AppLayout: React.FC = () => {
   return (
@@ -11,6 +12,7 @@ export const AppLayout: React.FC = () => {
         <Outlet />
       </main>
       <Footer />
+      <RealtimeNotifications />
     </div>
   );
 };

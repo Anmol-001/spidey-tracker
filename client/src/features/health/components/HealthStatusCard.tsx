@@ -71,7 +71,7 @@ export const HealthStatusCard: React.FC = () => {
 
         <div className="bg-dark-950/60 border border-dark-800 rounded-lg p-3.5 flex flex-col">
           <span className="text-xs font-mono text-slate-500">Architecture Mode</span>
-          <span className="mt-1 text-sm font-semibold text-web-400">Generic Core (Sprint 1)</span>
+          <span className="mt-1 text-sm font-semibold text-web-400">Generic Core</span>
         </div>
 
         <div className="bg-dark-950/60 border border-dark-800 rounded-lg p-3.5 flex flex-col">

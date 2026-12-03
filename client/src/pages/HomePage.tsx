@@ -1,11 +1,15 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { ShieldAlert, Radio, Layers, Cpu, Boxes, Zap, Globe2, CheckCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ShieldAlert, Radio, Layers, Cpu, Boxes, Zap, Globe2 } from 'lucide-react';
 import { HealthStatusCard } from '../features/health/components/HealthStatusCard';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
+import { buttonClass } from '../components/ui/Button';
+import { useAuth } from '../features/auth/hooks/useAuth';
 
 export const HomePage: React.FC = () => {
+  const { status } = useAuth();
   const whiteLabelTargets = [
     { title: 'SignalScout', desc: 'Generic signal & entity telemetry', icon: Radio },
     {
@@ -31,12 +35,12 @@ export const HomePage: React.FC = () => {
     },
     {
       title: 'Clean Architecture',
-      desc: 'Layered separation: Controllers -> Services -> Repositories -> Models.',
+      desc: 'Layered separation: Routes -> Controllers -> Services -> Models.',
       icon: Boxes,
     },
     {
       title: 'Real-Time Telemetry',
-      desc: 'Socket.IO bidirectional event bus ready for live sighting broadcasts.',
+      desc: 'Authenticated Socket.IO channel pushes incident changes to every open client.',
       icon: Radio,
     },
   ];
@@ -54,15 +58,10 @@ export const HomePage: React.FC = () => {
         <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-web-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 max-w-3xl space-y-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <Badge variant="primary" size="md">
-              <span className="flex h-2 w-2 rounded-full bg-spider-500 animate-ping-slow mr-1" />
-              Sprint 1 Active
-            </Badge>
-            <Badge variant="cyber" size="md">
-              Project Foundation Ready
-            </Badge>
-          </div>
+          <Badge variant="primary" size="md">
+            <span className="flex h-2 w-2 rounded-full bg-spider-500 animate-ping-slow mr-1" />
+            Live incident network
+          </Badge>
 
           <h1 className="font-heading font-black text-4xl sm:text-5xl lg:text-6xl text-white tracking-tight leading-none">
             Real-Time Sighting & <br />
@@ -78,14 +77,25 @@ export const HomePage: React.FC = () => {
           </p>
 
           <div className="flex flex-wrap items-center gap-4 pt-2">
-            <div className="flex items-center gap-2 text-xs font-mono text-slate-400 bg-dark-950/80 px-3.5 py-2 rounded-lg border border-dark-800">
-              <CheckCircle className="h-4 w-4 text-emerald-400" />
-              <span>Full-Stack Monorepo Initialized</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs font-mono text-slate-400 bg-dark-950/80 px-3.5 py-2 rounded-lg border border-dark-800">
-              <CheckCircle className="h-4 w-4 text-emerald-400" />
-              <span>TypeScript Strict Mode Verified</span>
-            </div>
+            {status === 'authenticated' ? (
+              <>
+                <Link to="/incidents/new" className={buttonClass('primary', 'lg')}>
+                  Report an incident
+                </Link>
+                <Link to="/incidents" className={buttonClass('secondary', 'lg')}>
+                  View incidents
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link to="/register" className={buttonClass('primary', 'lg')}>
+                  Create an account
+                </Link>
+                <Link to="/login" className={buttonClass('secondary', 'lg')}>
+                  Sign in
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </motion.section>
