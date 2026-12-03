@@ -1,5 +1,6 @@
 import { FilterQuery, Types } from 'mongoose';
 import { User } from './user.model.js';
+import { RefreshToken } from '../auth/refreshToken.model.js';
 import { socketManager } from '../../shared/socket/socket.server.js';
 import { ApiError } from '../../shared/utils/apiError.js';
 import { buildPaginationMeta } from '../../shared/utils/pagination.js';
@@ -111,7 +112,8 @@ export class UserService {
     }
 
     if (input.isActive === false) {
-      // HTTP requests are re-checked per request; live sockets must be cut explicitly
+      // HTTP requests are re-checked per request; sessions and live sockets must be ended explicitly
+      await RefreshToken.deleteMany({ userId: user._id }).exec();
       socketManager.disconnectUser(id);
     }
 

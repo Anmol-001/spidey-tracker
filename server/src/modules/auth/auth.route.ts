@@ -36,6 +36,20 @@ router.post(
 );
 
 /**
+ * @route POST /refresh
+ * @desc Exchange the httpOnly refresh cookie for a new access token (rotates the cookie)
+ * @access Public (requires the refresh cookie; general API rate limit)
+ */
+router.post('/refresh', authController.refresh);
+
+/**
+ * @route POST /logout
+ * @desc Revoke the current session's refresh tokens and clear the cookie
+ * @access Public (idempotent; works with an expired access token)
+ */
+router.post('/logout', authController.logout);
+
+/**
  * @route GET /me
  * @desc Get currently authenticated user identity
  * @access Protected
