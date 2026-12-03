@@ -1,0 +1,31 @@
+# Local production-like stack: app (API + client) and MongoDB.
+#   echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)" >> .env   (gitignored; read by every compose command)
+#   docker compose up --build -d, then open http://localhost:5000
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'db.adminCommand("ping").ok']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - '5000:5000'
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/spidey_tracker
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET (32+ random characters)}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5000}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+
+volumes:
+  mongo-data:
