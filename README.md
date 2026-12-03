@@ -92,6 +92,7 @@ Detailed project documentation is available inside the **docs/** directory.
 - Request body payload ceiling strictly enforced at 1MB to prevent DoS memory exhaustion
 - Single database lookup optimization on canonical `/api/v1/users/me` endpoint
 - Fail-safe authorization error handling returning standardized `401 Unauthorized`, `403 Forbidden`, and `429 Too Many Requests` envelopes
+- Production startup refuses a missing `MONGODB_URI` or a weak / placeholder `JWT_ACCESS_SECRET`; database URIs are never logged
 
 ### Code Quality
 
@@ -111,6 +112,14 @@ Detailed project documentation is available inside the **docs/** directory.
 - Tailwind CSS
 - Cyberpunk-inspired dashboard
 - Health status indicator
+- Sign in / registration with client-side validation
+- Session-aware navigation and role-protected routes (`/account`)
+- Incident reporting with a Leaflet map location picker
+- Incident list with URL-synced filters, pagination and an "Assigned to me" view for responders
+- Incident detail with map, history timeline, and role-aware actions (assign, start, resolve, reopen)
+- Incident map overview and "Reported by me" / "Assigned to me" views
+- Admin console for roles and account activation (`/admin/users`)
+- Real-time updates over Socket.IO (live lists and detail pages, assignment notices)
 
 ---
 
@@ -172,21 +181,33 @@ npm run dev:server
 npm run dev:client
 ```
 
+### Create the first admin
+
+Registration only creates citizens. Register your account, then promote it from the command line:
+
+```bash
+npm run admin:promote --workspace=server -- you@example.com
+```
+
+Admins can then grant `responder` / `admin` roles through `PATCH /api/v1/users/:id` (see [docs/05-api.md](docs/05-api.md) §5.2–5.4).
+
 ---
 
 # 🛠️ Available Scripts
 
-| Command              | Description             |
-| -------------------- | ----------------------- |
-| npm run dev          | Start client and server |
-| npm run dev:server   | Start backend only      |
-| npm run dev:client   | Start frontend only     |
-| npm run build        | Build all workspaces    |
-| npm run type-check   | TypeScript validation   |
-| npm run lint         | ESLint                  |
-| npm run lint:fix     | Fix ESLint issues       |
-| npm run format       | Format using Prettier   |
-| npm run format:check | Verify formatting       |
+| Command                                                   | Description                           |
+| --------------------------------------------------------- | ------------------------------------- |
+| npm run dev                                               | Start client and server               |
+| npm run dev:server                                        | Start backend only                    |
+| npm run dev:client                                        | Start frontend only                   |
+| npm run build                                             | Build all workspaces                  |
+| npm run type-check                                        | TypeScript validation                 |
+| npm run lint                                              | ESLint                                |
+| npm run lint:fix                                          | Fix ESLint issues                     |
+| npm run format                                            | Format using Prettier                 |
+| npm run format:check                                      | Verify formatting                     |
+| npm test                                                  | Run backend and client test suites    |
+| npm run admin:promote --workspace=server -- &lt;email&gt; | Promote a registered account to admin |
 
 ---
 
@@ -194,10 +215,11 @@ npm run dev:client
 
 ## Health
 
-| Method | Endpoint         |
-| ------ | ---------------- |
-| GET    | `/health`        |
-| GET    | `/api/v1/health` |
+| Method | Endpoint         |                                                        |
+| ------ | ---------------- | ------------------------------------------------------ |
+| GET    | `/health`        | Liveness                                               |
+| GET    | `/api/v1/health` | Liveness (versioned)                                   |
+| GET    | `/health/ready`  | Readiness: `200` when MongoDB is connected, else `503` |
 
 Returns
 
@@ -517,18 +539,23 @@ Every sprint undergoes:
 - Sprint 2.5 – Role-Based Authorization
 - Sprint 3.1 – Incident Domain & Persistence Layer
 - Sprint 3.2 – Create Incident API
-
-## 🚧 In Progress
-
 - Sprint 3.3 – Incident Retrieval APIs
+- Sprint 3.4 – Backend Hardening
+- Sprint 3.5 – Automated Backend Testing
+- Sprint 3.6 – Incident Assignment & Status Lifecycle
+- Sprint 3.7 – Admin Bootstrap & User Management
+- Sprint 3.8 – Frontend Foundation (auth flow, protected routes)
+- Sprint 3.9 – Incident Experience (report, list, detail, lifecycle actions)
+- Sprint 3.10 – Admin Console & Incident Map
+- Sprint 4.0 – Real-Time Updates (Socket.IO)
+
+- Sprint 5.0 – Production Readiness (Docker, CI, config hardening, deployment guide)
 
 ## 📅 Planned
 
-- Sprint 4 – File Uploads
-- Sprint 5 – Interactive Maps
-- Sprint 6 – Real-Time Tracking (Socket.IO)
-- Sprint 7 – Dashboard & Analytics
-- Sprint 8 – Production Deployment
+- File / photo attachments on incidents
+- Dashboard & analytics
+- Refresh tokens (httpOnly cookie) to replace the `sessionStorage` access token
 
 ---
 

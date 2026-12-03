@@ -2,6 +2,166 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.0.0] - 2026-12-03 (Sprint 5.0 Production Readiness)
+
+### Added
+
+- Readiness probe `GET /health/ready` (also under `/api/v1`): `200` when MongoDB is connected, `503 SERVICE_UNAVAILABLE` otherwise.
+- Single-origin serving of the built client (`CLIENT_DIST_DIR`): SPA fallback with `no-cache`, immutable caching for hashed `/assets/*`, JSON 404s kept for `/api` and `/health`.
+- `TRUST_PROXY` setting (Express `trust proxy`) so rate limiting sees real client IPs behind a load balancer.
+- Multi-stage `Dockerfile` (non-root, `HEALTHCHECK` on readiness), `.dockerignore`, `docker-compose.yml` (app + MongoDB 7).
+- GitHub Actions CI (`.github/workflows/ci.yml`): type-check, lint, format, tests, build and Docker image build.
+- `docs/08-deployment.md` deployment & operations guide.
+- `server/tests/integration/production/production.test.ts` (8 tests).
+
+### Changed
+
+- Production startup fails fast without `MONGODB_URI` or with a short / placeholder `JWT_ACCESS_SECRET`.
+- MongoDB connection retries every 5 s after an initial failure instead of staying down.
+- Helmet CSP allows OpenStreetMap tiles; Leaflet CSS is bundled instead of loaded from unpkg.
+- Home page: sign-in / report calls to action replace the Sprint 1 placeholder badges; page is code-split (framer-motion leaves the main bundle).
+- Navbar collapses to icons on small screens; dead "Dashboard" / "Grid Telemetry" links removed.
+- `buttonClass()` helper; button-styled router links no longer nest a `<button>` inside an `<a>`.
+- Dependencies refreshed within semver ranges to clear advisories (axios, express/body-parser, compression, engine.io, follow-redirects, cross-spawn, vitest and others); `ws` pinned to `^8.23.0` via `overrides`.
+
+### Fixed
+
+- Socket expiry timer capped at Node's 2³¹−1 ms limit: tokens valid for more than ~24.8 days no longer disconnect their socket 1 ms after connecting.
+- The client socket keeps reconnecting after network loss instead of giving up after 5 attempts (~20 s), so live updates survive a server restart.
+
+### Removed
+
+- Unused root `mongodb` dependency and unused `UserService.getProfile`.
+
+### Security
+
+- Database connection URI (with credentials) is no longer written to the logs.
+- Known remaining advisory: Zod 3 GHSA-mrhx-c7xc-m3w5 (oversized constrained collections). No schema validates a collection, so it is not reachable; fixed by a future Zod 4 migration.
+
+---
+
+## [4.0.0] - 2026-12-03 (Sprint 4.0 Real-Time Updates)
+
+### Added
+
+- Authenticated Socket.IO gateway: handshake token verification (`resolveAuthenticatedUser`, shared with HTTP auth), `authenticated` and `user:<id>` rooms, disconnect on token expiry and on admin deactivation.
+- `incident.events.ts` publisher: `incident:created`, `incident:updated` (broadcast) and `incident:assigned` (assignee only), emitted after successful writes with summary payloads.
+- Client real-time bridge: `socket.client.ts` token auth, `useIncidentRealtime` query invalidation, `RealtimeNotifications` assignment notice; Vite `/socket.io` WebSocket proxy.
+- `server/tests/integration/realtime/socket.test.ts` (5 tests); `socket.io-client` server devDependency.
+
+### Changed
+
+- `authenticateUser` delegates to `resolveAuthenticatedUser`; `socketManager` gains `emitToRoom` / `disconnectUser` (no-ops when not initialized).
+- `.ai/backend/SOCKET_EVENTS.md` rewritten to the implemented events (removed unbuilt `sighting:*` events).
+
+---
+
+## [3.10.0] - 2026-12-03 (Sprint 3.10 Admin Console & Incident Map)
+
+### Added
+
+- `createdBy` filter on `GET /api/v1/incidents`.
+- `users` map on incident detail responses (public `id` / `username` / `role` of every referenced user), used to show names in the history timeline and detail facts.
+- Admin console `/admin/users` (admin-only route): role / status filters, per-row role change and activate / deactivate, self-row locked.
+- Incident list "Show" scope (Reported by me; Assigned to me for responders) and List / Map toggle with a fitted marker overview (up to 100 incidents).
+- Shared `Pagination` component; users feature hooks (`useUsers`, `useUpdateUser`).
+
+### Changed
+
+- Responder "Assigned to me" checkbox replaced by the "Show" scope select (`?scope=`).
+
+---
+
+## [3.9.0] - 2026-12-03 (Sprint 3.9 Incident Experience)
+
+### Added
+
+- Incidents feature module (`client/src/features/incidents/`): types mirroring server enums, report-form Zod schema, API service, TanStack Query hooks (list, detail, create, assign, status, active responders).
+- `/incidents` list page: status / category / severity filters and page number kept in the URL, pagination, responder "Assigned to me" toggle.
+- `/incidents/new` report page: Leaflet map picker (click to set location) with accessible latitude / longitude inputs and optional address.
+- `/incidents/:id` detail page: map, facts, history timeline, and role-aware actions (admin assign / reassign / reopen; admin or assignee start / resolve) driven by `incident.permissions.ts`.
+- `listActiveResponders` users service for the assignment picker.
+- `Select` and `Textarea` primitives sharing `Input` styling; `formatTimestamp` helper; shared `unwrap` and `Paginated<T>` types.
+- Client unit tests (Vitest): lifecycle permission rules and report schema (7 tests); root `npm test` now runs server then client suites; `npm run test:client`.
+
+### Changed
+
+- Incident pages are lazy-loaded routes, so Leaflet (~154 kB) ships in its own chunk.
+- Signing in now lands on `/incidents` by default; navbar gains an Incidents link.
+
+### Verified
+
+- End-to-end browser run across citizen, admin and responder (18 scenarios) including the `admin:promote` CLI success path and `PATCH /users/:id` role grant.
+
+---
+
+## [3.8.0] - 2026-12-03 (Sprint 3.8 Frontend Foundation)
+
+### Added
+
+- Auth feature module (`client/src/features/auth/`): API service, Zod form schemas mirroring server rules, `useAuth` / `useLogin` / `useRegister` / `useLogout` hooks.
+- `/login`, `/register` (auto sign-in after registration) and protected `/account` pages.
+- `RequireAuth` layout guard (optional `roles`, loading / error / access-denied states) and `GuestOnly` guard (safe in-app `from` redirect).
+- Access token store (`client/src/services/token.storage.ts`, sessionStorage with change subscription).
+- UI primitives: `Input` (label, error, ARIA wiring), `Alert`, `Spinner`; `getApiErrorMessage` helper.
+
+### Changed
+
+- `apiClient` attaches the Bearer token and clears the session on 401 responses to authenticated requests.
+- Navbar shows the signed-in user and role with sign-out, or a sign-in link.
+
+### Verified
+
+- End-to-end browser smoke test (headless Chrome via DevTools Protocol, in-memory MongoDB): register → auto sign-in, guest redirect, sign out, client validation, server error display, deep-link return, invalid-token eviction.
+
+---
+
+## [3.7.0] - 2026-12-03 (Sprint 3.7 Admin Bootstrap & User Management)
+
+### Added
+
+- `GET /api/v1/users` (admin-only): paginated user directory with `role` and `isActive` filters.
+- `PATCH /api/v1/users/:id` (admin-only): change `role` and/or `isActive`; admins cannot demote or deactivate themselves.
+- Admin bootstrap CLI `server/src/scripts/promote-admin.ts` (`npm run admin:promote --workspace=server -- <email>`) backed by `UserService.promoteToAdmin`.
+- Shared `buildPaginationMeta` helper (`server/src/shared/utils/pagination.ts`) and `PaginationMetaDto` in `shared/types`.
+- Integration suite `server/tests/integration/user/admin-users.test.ts` (14 tests).
+- Postman requests for user listing and updates.
+
+### Changed
+
+- `updateUserSchema` now accepts only `role` / `isActive` (strict); `userIdParamSchema` is strict.
+- Incident list pagination uses the shared helper; user DTO mapping consolidated in `user.service.ts`.
+
+### Fixed
+
+- `docs/05-api.md` §5.1 no longer documents a `404 USER_NOT_FOUND` the endpoint cannot return.
+- README roadmap brought up to date.
+
+---
+
+## [3.6.0] - 2026-12-03 (Sprint 3.6 Incident Assignment & Status Lifecycle)
+
+### Added
+
+- `PATCH /api/v1/incidents/:id/assign` (admin-only): assigns or reassigns an incident to an active responder; rejects non-responder/inactive targets (400) and resolved incidents (409).
+- `PATCH /api/v1/incidents/:id/status` (admin or assigned responder): lifecycle `open → in_progress → resolved`, with `resolved → open` reopen restricted to admins; `in_progress` requires an assignee.
+- `INCIDENT_STATUS_TRANSITIONS` and `INCIDENT_HISTORY_ACTION` constants.
+- Embedded `history` audit trail on incidents (`action`, `actor`, `fromStatus`, `toStatus`, `assignee`, `at`), appended in the same atomic update as the change.
+- `assignedTo` filter on `GET /api/v1/incidents`.
+- Integration suite `server/tests/integration/incident/lifecycle.test.ts` (20 tests) covering RBAC, transitions, history, validation and concurrent updates.
+- Postman requests for assign and status endpoints (`adminAccessToken`, `responderId` collection variables).
+
+### Changed
+
+- `GET /api/v1/incidents/:id` now returns `IncidentDetailResponseDto` (adds `history`); list responses exclude `history`.
+- Incident DTO mapping consolidated into a single mapper in `incident.service.ts`.
+
+### Fixed
+
+- `docs/05-api.md` §6.3 error examples now match the real responses (`BAD_REQUEST` with `path`, `NOT_FOUND`).
+
+---
+
 ## [3.5.0] - 2026-09-05 (Sprint 3.5 Automated Testing Foundation)
 
 ### Added

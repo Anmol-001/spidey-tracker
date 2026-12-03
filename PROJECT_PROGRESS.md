@@ -8,31 +8,34 @@
 
 **Development Methodology:** Sprint-Based Development
 
-**Current Status:** Sprint 3.5 Complete ✅
+**Current Status:** Sprint 5.0 Implemented — pending review ✅
 
 ---
 
 # Sprint Progress
 
-| Sprint     | Status      | Description                                                                            |
-| ---------- | ----------- | -------------------------------------------------------------------------------------- |
-| Sprint 1   | ✅ Complete | Project foundation, monorepo setup, health module, shared architecture                 |
-| Sprint 1.1 | ✅ Complete | Architectural refinement, cleanup, documentation improvements                          |
-| Sprint 2.1 | ✅ Complete | User registration, authentication module, password hashing, validation                 |
-| Sprint 2.2 | ✅ Complete | User login, JWT access token generation, login validation, secure authentication       |
-| Sprint 2.3 | ✅ Complete | JWT authentication middleware, protected routes, authenticated user endpoint           |
-| Sprint 2.4 | ✅ Complete | User profile module, service, controller, routes, GET /api/v1/users/me, DTO            |
-| Sprint 2.5 | ✅ Complete | Role-based authorization middleware (authorizeRoles), role-aware request context       |
-| Sprint 3.1 | ✅ Complete | Incident domain constants, types, and Mongoose persistence model                       |
-| Sprint 3.2 | ✅ Complete | Create Incident API (POST /api/v1/incidents), Zod validation, backend defaults         |
-| Sprint 3.3 | ✅ Complete | Incident Retrieval APIs (GET /api/v1/incidents, GET /api/v1/incidents/:id)             |
-| Sprint 3.4 | ✅ Complete | Backend Hardening (Rate limiting, active account checks, 1MB payload cap, profile opt) |
-| Sprint 3.5 | ✅ Complete | Automated Testing (Vitest, Supertest, MongoMemoryServer, integration & unit suites)    |
-| Sprint 3.6 | 🚧 Next     | Incident Update & Status Transition APIs                                               |
-| Sprint 4   | ⏳ Planned  | File uploads & interactive maps                                                        |
-| Sprint 5   | ⏳ Planned  | Real-time tracking with Socket.IO                                                      |
-| Sprint 6   | ⏳ Planned  | Dashboard, analytics & administration                                                  |
-| Sprint 7   | ⏳ Planned  | Production deployment & DevOps                                                         |
+| Sprint      | Status      | Description                                                                            |
+| ----------- | ----------- | -------------------------------------------------------------------------------------- |
+| Sprint 1    | ✅ Complete | Project foundation, monorepo setup, health module, shared architecture                 |
+| Sprint 1.1  | ✅ Complete | Architectural refinement, cleanup, documentation improvements                          |
+| Sprint 2.1  | ✅ Complete | User registration, authentication module, password hashing, validation                 |
+| Sprint 2.2  | ✅ Complete | User login, JWT access token generation, login validation, secure authentication       |
+| Sprint 2.3  | ✅ Complete | JWT authentication middleware, protected routes, authenticated user endpoint           |
+| Sprint 2.4  | ✅ Complete | User profile module, service, controller, routes, GET /api/v1/users/me, DTO            |
+| Sprint 2.5  | ✅ Complete | Role-based authorization middleware (authorizeRoles), role-aware request context       |
+| Sprint 3.1  | ✅ Complete | Incident domain constants, types, and Mongoose persistence model                       |
+| Sprint 3.2  | ✅ Complete | Create Incident API (POST /api/v1/incidents), Zod validation, backend defaults         |
+| Sprint 3.3  | ✅ Complete | Incident Retrieval APIs (GET /api/v1/incidents, GET /api/v1/incidents/:id)             |
+| Sprint 3.4  | ✅ Complete | Backend Hardening (Rate limiting, active account checks, 1MB payload cap, profile opt) |
+| Sprint 3.5  | ✅ Complete | Automated Testing (Vitest, Supertest, MongoMemoryServer, integration & unit suites)    |
+| Sprint 3.6  | ✅ Complete | Incident assignment, status lifecycle, audit history, optimistic concurrency           |
+| Sprint 3.7  | ✅ Complete | Admin bootstrap CLI, user directory & role/status management APIs                      |
+| Sprint 3.8  | ✅ Complete | Frontend foundation: auth flow, authenticated API client, role-protected routes        |
+| Sprint 3.9  | ✅ Complete | Incident experience: map-picker reporting, filtered list, detail + lifecycle actions   |
+| Sprint 3.10 | ✅ Complete | Admin console, incident map view, "Reported by me", usernames in history               |
+| Sprint 4.0  | ✅ Complete | Real-time updates: authenticated Socket.IO, live refresh, assignment notices           |
+| Sprint 5.0  | ✅ Complete | Production readiness: Docker, CI, config hardening, readiness probe, deployment guide  |
+| Backlog     | ⏳ Planned  | File attachments, dashboard & analytics, refresh-token sessions                        |
 
 ---
 
@@ -75,6 +78,9 @@
 - ✅ User profile endpoint (`GET /api/v1/users/me`)
 - ✅ Sanitized user profile DTO (`UserResponseDto`)
 - ✅ Lean MongoDB profile retrieval excluding sensitive fields
+- ✅ Admin user directory (`GET /api/v1/users`) with `role` / `isActive` filters and pagination
+- ✅ Admin role & status management (`PATCH /api/v1/users/:id`) with self-lockout protection
+- ✅ Admin bootstrap CLI (`npm run admin:promote --workspace=server -- <email>`), no HTTP role elevation
 
 ### Incident Management Module
 
@@ -89,6 +95,11 @@
 - ✅ Deterministic newest-first incident ordering (`{ createdAt: -1, _id: -1 }`)
 - ✅ Incident detail endpoint (`GET /api/v1/incidents/:id`) with strict 24-hex ObjectId validation and 404 handling
 - ✅ Sanitized incident pagination DTOs and query validation schemas
+- ✅ Incident assignment endpoint (`PATCH /api/v1/incidents/:id/assign`, admin-only, active responders only)
+- ✅ Status lifecycle endpoint (`PATCH /api/v1/incidents/:id/status`): `open → in_progress → resolved`, admin-only reopen
+- ✅ Embedded `history` audit trail written atomically with each change (exposed on detail endpoint)
+- ✅ Optimistic concurrency via conditional `findOneAndUpdate` (409 on concurrent modification)
+- ✅ `assignedTo` filter on `GET /api/v1/incidents` for responder workloads
 
 ### Quality Assurance
 
@@ -117,19 +128,38 @@
 - ✅ Cyberpunk-inspired UI foundation
 - ✅ Backend connectivity
 - ✅ Health status indicator
+- ✅ Login & registration screens (react-hook-form + Zod, server errors surfaced)
+- ✅ Session handling: `useAuth` (token store + `/users/me` query), auto sign-in after registration, sign out
+- ✅ Authenticated API client (Bearer interceptor; 401 clears the session)
+- ✅ Route guards: `RequireAuth` (optional `roles`) and `GuestOnly`; protected `/account` page
+- ✅ Shared UI primitives: `Input`, `Alert`, `Spinner`, `Select`, `Textarea`
+- ✅ Report-incident page with Leaflet location picker and coordinate inputs (`/incidents/new`)
+- ✅ Incident list with URL-synced status / category / severity filters, pagination, responder "Assigned to me" (`/incidents`)
+- ✅ Incident detail with map, history timeline and role-aware actions: admin assign/reassign/reopen, assignee start/resolve (`/incidents/:id`)
+- ✅ Incident pages code-split (Leaflet in its own chunk); client unit tests with Vitest
+- ✅ Admin console (`/admin/users`): role and activation management
+- ✅ Incident map overview, "Reported by me" scope, usernames in history
+- ✅ Real-time incident refresh and assignment notices over Socket.IO
 
 ---
 
-# Current Milestone
+## Deployment
 
-## Sprint 3.6 — Incident Update & Status Transition APIs
+- ✅ Production server serves the built client (single origin) with immutable asset caching
+- ✅ Startup validation: required `MONGODB_URI`, strong `JWT_ACCESS_SECRET`; `TRUST_PROXY` setting
+- ✅ Readiness probe `/health/ready` (database state); database connection retries
+- ✅ Multi-stage Dockerfile (non-root) + docker-compose (app + MongoDB)
+- ✅ GitHub Actions CI running every quality gate and the image build
+- ✅ Deployment & operations guide (`docs/08-deployment.md`)
 
-### Planned Deliverables
+---
 
-- Incident status transition endpoint (`PATCH /api/v1/incidents/:id/status`)
-- Role-based transition guards (e.g. `responder` / `admin` triage)
-- Incident assignment management (`PATCH /api/v1/incidents/:id/assign`)
-- Unit and integration tests for incident state machine
+# Next Milestone
+
+- File / photo attachments on incidents
+- Dashboard & analytics
+- Refresh-token sessions (httpOnly cookie) replacing the `sessionStorage` access token
+- Zod 4 migration (clears advisory GHSA-mrhx-c7xc-m3w5; not reachable today: no collection schemas)
 
 ---
 
@@ -140,13 +170,13 @@
 | Foundation          | ████████████████████ 100% |
 | Authentication      | ████████████████████ 100% |
 | Authorization       | ████████████████████ 100% |
-| Incident Management |   ████████████░░░░░░░ 60% |
+| Incident Management | ████████████████████ 100% |
 | Automated Testing   | ████████████████████ 100% |
-| Maps & Geolocation  |   ░░░░░░░░░░░░░░░░░░░░ 0% |
-| Real-Time Features  |   ░░░░░░░░░░░░░░░░░░░░ 0% |
-| Frontend            |  ███░░░░░░░░░░░░░░░░░ 15% |
-| Deployment          |   ░░░░░░░░░░░░░░░░░░░░ 0% |
+| Maps & Geolocation  | ████████████████████ 100% |
+| Real-Time Features  | ████████████████████ 100% |
+| Frontend            | ████████████████████ 100% |
+| Deployment          | ████████████████████ 100% |
 
 ---
 
-**Last Updated:** 2026-09-05
+**Last Updated:** 2026-12-03

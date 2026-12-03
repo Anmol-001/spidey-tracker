@@ -61,6 +61,34 @@ interface ApiResponse<T = unknown> {
 }
 ```
 
+### 3.3 Readiness Probe
+
+- **Method**: `GET`
+- **Route**: `/health/ready` (also `/api/v1/health/ready`)
+- **Description**: Reports whether the server can serve traffic, i.e. MongoDB is connected. Use it for load-balancer / container readiness checks; `/health` stays a pure liveness probe. Not rate-limited at `/health/ready`.
+- **Response `200 OK`**:
+
+```json
+{
+  "success": true,
+  "message": "Server is ready",
+  "data": { "status": "ok", "database": "connected" }
+}
+```
+
+- **Response `503 Service Unavailable`**:
+
+```json
+{
+  "success": false,
+  "message": "Database unavailable",
+  "error": {
+    "code": "SERVICE_UNAVAILABLE",
+    "details": { "status": "error", "database": "disconnected" }
+  }
+}
+```
+
 ---
 
 ## 4. Authentication Endpoints
@@ -201,7 +229,7 @@ interface ApiResponse<T = unknown> {
 ```
 
 - **Error Responses**:
-  - `401 Unauthorized`: Missing, expired, malformed, or invalid Bearer token (`UNAUTHORIZED`).
+  - `401 Unauthorized`: Missing, expired, malformed, or invalid Bearer token, or the token's user no longer exists or is inactive (`UNAUTHORIZED`).
 
 ```json
 {
@@ -213,17 +241,91 @@ interface ApiResponse<T = unknown> {
 }
 ```
 
-- `404 Not Found`: User identified by token does not exist in the database (`USER_NOT_FOUND`).
+---
+
+### 5.2 List Users (Admin)
+
+- **Method**: `GET`
+- **Route**: `/api/v1/users`
+- **Purpose**: Paginated user directory, newest first. Use `?role=responder&isActive=true` to pick assignees for 6.4.
+- **Authentication**: Required. **Role**: `admin` only.
+- **Query Parameters** (unknown parameters rejected):
+  - `page` (optional, default `1`), `limit` (optional, 1–100, default `20`).
+  - `role` (optional): `citizen`, `responder`, or `admin`.
+  - `isActive` (optional): `true` or `false`.
+- **Success Response `200 OK`**:
 
 ```json
 {
-  "success": false,
-  "message": "User not found",
-  "error": {
-    "code": "USER_NOT_FOUND"
+  "success": true,
+  "message": "Users retrieved successfully",
+  "data": {
+    "items": [
+      {
+        "id": "66b1a2c3d4e5f6a7b8c9d0f1",
+        "username": "peter_p",
+        "email": "peter@dailybugle.test",
+        "role": "responder",
+        "isActive": true,
+        "createdAt": "2026-12-03T10:00:00.000Z",
+        "updatedAt": "2026-12-03T10:00:00.000Z"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 1,
+      "totalPages": 1,
+      "hasNextPage": false,
+      "hasPrevPage": false
+    }
   }
 }
 ```
+
+- **Error Responses**: `400 BAD_REQUEST` (invalid filter), `401 UNAUTHORIZED`, `403 FORBIDDEN` (non-admin).
+
+---
+
+### 5.3 Update User Role / Status (Admin)
+
+- **Method**: `PATCH`
+- **Route**: `/api/v1/users/:id`
+- **Purpose**: Change a user's `role` and/or `isActive`. Username, email and password are not editable here.
+- **Authentication**: Required. **Role**: `admin` only.
+- **Request Body** (strict; at least one field):
+
+```json
+{
+  "role": "responder",
+  "isActive": true
+}
+```
+
+- **Rules**:
+  - Admins cannot demote or deactivate **their own** account (`403`), so at least one admin always remains.
+  - Deactivation takes effect immediately: the user's existing tokens are rejected on the next request (`401`).
+  - Demoting or deactivating a responder does not unassign their incidents; an admin should reassign them (6.4).
+- **Success Response `200 OK`**: Sanitized user (as in 5.2) with message `User updated successfully`.
+- **Error Responses**:
+  - `400 BAD_REQUEST`: Malformed ID, invalid role/isActive, unknown fields, or empty body (`At least one of role or isActive is required`).
+  - `401 UNAUTHORIZED`, `403 FORBIDDEN` (non-admin, or self-demotion/deactivation), `404 NOT_FOUND` (`User not found`).
+
+---
+
+### 5.4 Admin Bootstrap (CLI, not HTTP)
+
+Registration always creates `citizen` accounts and no HTTP endpoint lets a non-admin gain a role. The first admin is created by an operator with database access:
+
+```bash
+# 1. Register the account normally (POST /api/v1/auth/register)
+# 2. Promote it (uses MONGODB_URI from server/.env)
+npm run admin:promote --workspace=server -- admin@example.com
+# Production build:
+node server/dist/scripts/promote-admin.js admin@example.com
+```
+
+The script sets `role: admin` and `isActive: true`, and exits non-zero if the database is unreachable or no account has that email. Further role changes are made through 5.3.
 
 ---
 
@@ -327,6 +429,8 @@ interface ApiResponse<T = unknown> {
   - `category` (optional): Filter by incident category (`crime`, `fire`, `accident`, `medical`, `natural_disaster`, `other`).
   - `severity` (optional): Filter by incident severity (`low`, `medium`, `high`, `critical`).
   - `status` (optional): Filter by incident status (`open`, `in_progress`, `resolved`).
+  - `assignedTo` (optional): Filter by assigned responder's user ID (24-hex ObjectId). Responders use their own ID to list their workload.
+  - `createdBy` (optional): Filter by reporter's user ID (24-hex ObjectId), e.g. a citizen's own reports.
   - _Note_: Filters combine using logical `AND`. Unknown query parameters are strictly rejected.
 - **Sorting**: Newest first by `createdAt: -1`, with `_id: -1` as deterministic tie-breaker.
 - **Success Response `200 OK`**:
@@ -414,12 +518,21 @@ interface ApiResponse<T = unknown> {
     "address": "123 Wall St, New York, NY",
     "createdBy": "66b1a2c3d4e5f6a7b8c9d0e1",
     "assignedTo": null,
+    "history": [],
+    "users": {
+      "66b1a2c3d4e5f6a7b8c9d0e1": {
+        "id": "66b1a2c3d4e5f6a7b8c9d0e1",
+        "username": "peter_p",
+        "role": "citizen"
+      }
+    },
     "createdAt": "2026-08-08T15:00:00.000Z",
     "updatedAt": "2026-08-08T15:00:00.000Z"
   }
 }
 ```
 
+- **Note**: The detail response includes the incident's `history` audit trail (see 6.4/6.5) and a `users` map with the public identity (`id`, `username`, `role` — never email) of every user referenced by `createdBy`, `assignedTo` and the history. List responses (6.2) include neither. Assign (6.4) and status (6.5) responses return the same detail shape.
 - **Error Responses**:
   - `400 Bad Request`: Malformed `id` parameter (invalid 24-character hexadecimal format).
 
@@ -428,10 +541,10 @@ interface ApiResponse<T = unknown> {
   "success": false,
   "message": "Validation failed",
   "error": {
-    "code": "VALIDATION_ERROR",
+    "code": "BAD_REQUEST",
     "details": [
       {
-        "field": "id",
+        "path": "id",
         "message": "Invalid incident ID format"
       }
     ]
@@ -447,10 +560,99 @@ interface ApiResponse<T = unknown> {
   "success": false,
   "message": "Incident not found",
   "error": {
-    "code": "INCIDENT_NOT_FOUND"
+    "code": "NOT_FOUND"
   }
 }
 ```
+
+---
+
+### 6.4 Assign Incident
+
+- **Method**: `PATCH`
+- **Route**: `/api/v1/incidents/:id/assign`
+- **Purpose**: Assigns or reassigns an incident to a responder. Status is unchanged.
+- **Authentication**: Required. **Role**: `admin` only.
+- **Request Body** (strict; unknown fields rejected):
+
+```json
+{
+  "responderId": "66b1a2c3d4e5f6a7b8c9d0f1"
+}
+```
+
+- **Rules**:
+  - The target user must exist, have role `responder`, and be active.
+  - Resolved incidents cannot be reassigned (reopen first).
+  - Each assignment appends a `history` entry (`action: "assigned"`) in the same atomic update.
+- **Success Response `200 OK`**: Incident detail DTO (as in 6.3) with message `Incident assigned successfully`.
+
+```json
+{
+  "success": true,
+  "message": "Incident assigned successfully",
+  "data": {
+    "id": "66b1a2c3d4e5f6a7b8c9d0e2",
+    "status": "open",
+    "assignedTo": "66b1a2c3d4e5f6a7b8c9d0f1",
+    "history": [
+      {
+        "action": "assigned",
+        "actor": "66b1a2c3d4e5f6a7b8c9d0a0",
+        "fromStatus": null,
+        "toStatus": null,
+        "assignee": "66b1a2c3d4e5f6a7b8c9d0f1",
+        "at": "2026-12-03T10:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+_(Other incident fields omitted for brevity.)_
+
+- **Error Responses**:
+  - `400 BAD_REQUEST`: Malformed ID/body, or `Assignee must be an active responder`.
+  - `401 UNAUTHORIZED`: Missing or invalid token.
+  - `403 FORBIDDEN`: Caller is not an admin.
+  - `404 NOT_FOUND`: Incident not found.
+  - `409 CONFLICT`: `Resolved incidents cannot be reassigned`.
+
+---
+
+### 6.5 Update Incident Status
+
+- **Method**: `PATCH`
+- **Route**: `/api/v1/incidents/:id/status`
+- **Purpose**: Moves an incident through its lifecycle.
+- **Authentication**: Required. **Role**: `admin`, or the `responder` currently assigned to the incident.
+- **Request Body** (strict):
+
+```json
+{
+  "status": "in_progress"
+}
+```
+
+- **Lifecycle**:
+
+| From          | To            | Who                       | Extra rule                |
+| ------------- | ------------- | ------------------------- | ------------------------- |
+| `open`        | `in_progress` | admin, assigned responder | Incident must be assigned |
+| `in_progress` | `resolved`    | admin, assigned responder | —                         |
+| `resolved`    | `open`        | admin only (reopen)       | Assignee is kept          |
+
+Any other transition (including same-status) is rejected with `409`.
+
+- **Concurrency**: The update is applied only if the incident's `status` and `assignedTo` are unchanged since they were read. A concurrent change yields `409 CONFLICT` (`Incident was modified by another request. Reload and retry.`).
+- **Audit**: Each change appends a `history` entry (`action: "status_changed"`, `fromStatus`, `toStatus`, `actor`, `at`).
+- **Success Response `200 OK`**: Incident detail DTO with message `Incident status updated successfully`.
+- **Error Responses**:
+  - `400 BAD_REQUEST`: Malformed ID, invalid status value, or unknown body fields.
+  - `401 UNAUTHORIZED`: Missing or invalid token.
+  - `403 FORBIDDEN`: Citizen caller; responder not assigned to the incident; or non-admin reopening a resolved incident.
+  - `404 NOT_FOUND`: Incident not found.
+  - `409 CONFLICT`: Invalid transition, unassigned incident moved to `in_progress`, or concurrent modification.
 
 ---
 
@@ -512,3 +714,19 @@ Global request body parsing limit is strictly capped at **1MB** (`1mb`) for JSON
 
 - **`GET /api/v1/users/me`** is the **canonical user profile endpoint**, returning the complete sanitized user profile optimized to reuse verified authentication context without redundant database round-trips.
 - **`GET /api/v1/auth/me`** is retained as a lightweight operational authentication and JWT token verification probe.
+
+---
+
+## 9. Real-Time Events (Socket.IO)
+
+- **Endpoint**: same origin as the API (`/socket.io`, proxied by Vite in development).
+- **Authentication**: pass the access token in the handshake — `io(url, { auth: { token } })`. Missing, invalid or expired tokens and inactive users are rejected with `connect_error` `Unauthorized`.
+- **Lifetime**: the server disconnects a socket when its access token expires, and immediately when an admin deactivates the user (`PATCH /users/:id` with `isActive: false`). Clients reconnect with a fresh token.
+
+| Event               | Audience                    | Payload                           | Emitted after                            |
+| :------------------ | :-------------------------- | :-------------------------------- | :--------------------------------------- |
+| `incident:created`  | All authenticated sockets   | Incident summary (6.2 item shape) | `POST /incidents`                        |
+| `incident:updated`  | All authenticated sockets   | Incident summary                  | `PATCH /incidents/:id/assign`, `/status` |
+| `incident:assigned` | The assigned responder only | Incident summary                  | `PATCH /incidents/:id/assign`            |
+
+Payloads never include `history` or `users`; clients refetch the detail endpoint when they need them. Events are emitted only after the database write succeeds.

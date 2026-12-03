@@ -39,3 +39,8 @@ client/src/
 1. **Feature-First Architecture**: Group code by business feature rather than technical type.
 2. **Server State vs Client State**: Use TanStack Query for all server-originating data. Keep local UI state in standard React hooks (`useState`, `useReducer`).
 3. **No Direct Axios In Components**: Components must always consume feature hooks or feature API service functions.
+4. **Authentication**: Read the session only through `useAuth()` (`features/auth/hooks/useAuth.ts`); never touch `tokenStorage` from components. Protect routes with `<RequireAuth />` / `<RequireAuth roles={[...]} />` layout routes. The backend remains the authority on permissions; guards only decide what to render.
+5. **Forms**: Use `react-hook-form` + `zodResolver` with the shared `Input` primitive, and surface API failures with `getApiErrorMessage` inside an `Alert`.
+6. **Permissions in the UI**: Role / lifecycle rules that decide which controls to show live in pure functions (e.g. `features/incidents/incident.permissions.ts`) mirroring the server, with Vitest unit tests next to them.
+7. **Heavy routes**: Pages that pull in large libraries (Leaflet, framer-motion on the home page) are registered with React Router `lazy` so they are code-split.
+8. **Links that look like buttons**: Style the router `<Link>` with `buttonClass(variant, size)` from `components/ui/Button`; never nest a `<Button>` inside a `<Link>` (invalid HTML, double focus stop).

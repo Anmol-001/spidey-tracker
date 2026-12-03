@@ -286,6 +286,115 @@
             "description": "Protected endpoint retrieving the full sanitized profile for the authenticated user."
           },
           "response": []
+        },
+        {
+          "name": "GET /users (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Responder directory returned\", function () {",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.data.items).to.be.an(\"array\");",
+                  "    if (response.data.items[0]) pm.collectionVariables.set(\"responderId\", response.data.items[0].id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/users?role=responder&isActive=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "users"],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "responder"
+                },
+                {
+                  "key": "isActive",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Admin-only paginated user directory. Stores the first active responder in {{responderId}} for PATCH /incidents/:id/assign."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /users/:id (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Role updated\", function () {",
+                  "    pm.expect(pm.response.json().data.role).to.eql(\"responder\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"responder\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "users", "{{userId}}"]
+            },
+            "description": "Admin-only. Changes role and/or isActive. Admins cannot demote or deactivate themselves (403)."
+          },
+          "response": []
         }
       ]
     },
@@ -488,6 +597,122 @@
             "description": "Protected endpoint retrieving the detailed sanitized DTO for a specific incident by its 24-hex-character ObjectId."
           },
           "response": []
+        },
+        {
+          "name": "PATCH /incidents/:id/assign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Incident assigned and history recorded\", function () {",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.data.assignedTo).to.eql(pm.collectionVariables.get(\"responderId\"));",
+                  "    pm.expect(response.data.history.at(-1).action).to.eql(\"assigned\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"responderId\": \"{{responderId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/{{incidentId}}/assign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "incidents", "{{incidentId}}", "assign"]
+            },
+            "description": "Admin-only. Assigns or reassigns the incident to an active responder. 400 if target is not an active responder, 409 if the incident is resolved."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /incidents/:id/status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Status changed and history recorded\", function () {",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.data.status).to.eql(\"in_progress\");",
+                  "    pm.expect(response.data.history.at(-1).action).to.eql(\"status_changed\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"in_progress\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/{{incidentId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "incidents", "{{incidentId}}", "status"]
+            },
+            "description": "Admin or the assigned responder. Allowed transitions: open -> in_progress (requires assignee), in_progress -> resolved, resolved -> open (admin only). 409 for invalid transitions or concurrent modification."
+          },
+          "response": []
         }
       ]
     }
@@ -505,6 +730,21 @@
     },
     {
       "key": "incidentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "responderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId",
       "value": "",
       "type": "string"
     }

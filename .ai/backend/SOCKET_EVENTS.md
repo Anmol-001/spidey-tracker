@@ -2,14 +2,22 @@
 
 ## 1. Gateway Lifecycle
 
-- Socket.IO gateway initialized via `src/socket/socket.server.ts`.
-- Supports CORS with credentials and reconnection backoff.
+- Socket.IO gateway: `server/src/shared/socket/socket.server.ts` (`socketManager`), initialized in `server.ts` on the HTTP server.
+- Handshake auth: `{ auth: { token } }` verified with `resolveAuthenticatedUser` (same rules as HTTP `authenticateUser`). Sockets are cut when the token expires or the user is deactivated (`socketManager.disconnectUser`).
+- Rooms: `authenticated` (every signed-in socket) and `user:<id>` (personal notifications).
+- `socketManager.emitToRoom` is a no-op when the gateway is not initialized, so services publish unconditionally and HTTP-only tests are unaffected.
 
-## 2. Event Taxonomy (Future Sprints)
+## 2. Event Taxonomy
 
-All WebSocket events must follow strict `[domain]:[action]` naming:
+All events follow `[domain]:[action]`. Publish from the domain's `*.events.ts` module **after** the database write succeeds; payloads are summary DTOs (never audit trails, emails or secrets).
 
-- `sighting:created`: Broadcasted when a new sighting/incident is reported.
-- `sighting:updated`: Broadcasted on verification or status change.
-- `telemetry:ping`: Heartbeat probe for live client telemetry.
-- `incident:resolved`: Broadcasted when an incident is marked resolved.
+| Event               | Room            | Publisher                                          |
+| ------------------- | --------------- | -------------------------------------------------- |
+| `incident:created`  | `authenticated` | `incidentEvents.created` (IncidentService.create)  |
+| `incident:updated`  | `authenticated` | `incidentEvents.updated` (assign / status changes) |
+| `incident:assigned` | `user:<id>`     | `incidentEvents.assigned` (assignment)             |
+
+## 3. Client
+
+- `client/src/services/socket.client.ts` connects with the current access token; `useIncidentRealtime` (mounted via `RealtimeNotifications` in `AppLayout`) invalidates incident queries on events and surfaces assignment notices.
+- Tests: `server/tests/integration/realtime/socket.test.ts`.

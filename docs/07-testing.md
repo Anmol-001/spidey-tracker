@@ -66,7 +66,8 @@ All commands can be run from the repository root or within the `server` workspac
 
 | Scope      | Command                                    | Description                                             |
 | :--------- | :----------------------------------------- | :------------------------------------------------------ |
-| **Root**   | `npm test`                                 | Runs the server test suite with Vitest in run mode      |
+| **Root**   | `npm test`                                 | Runs the server suite, then the client unit tests       |
+| **Root**   | `npm run test:client`                      | Runs only the client unit tests (Vitest, no DOM)        |
 | **Root**   | `npm run test:watch`                       | Runs the server test suite in interactive watch mode    |
 | **Root**   | `npm run test:coverage`                    | Runs the server test suite with V8 code coverage report |
 | **Server** | `npm test --workspace=server`              | Runs tests directly within server workspace             |
@@ -100,6 +101,7 @@ The test infrastructure is fully headless and deterministic:
 - Zero external dependencies or network requirements (uses embedded in-memory MongoDB binary).
 - Runs across all Node 20+ environments (Linux, macOS, Windows).
 - Clean exit codes compatible with GitHub Actions or other CI pipelines (`vitest run` exits `0` on pass, `1` on failure).
+- `.github/workflows/ci.yml` runs every gate (type-check, lint, format, server + client tests, build) plus a production `docker build` on each push to `main` and every pull request; see [08-deployment.md](08-deployment.md).
 
 ---
 
@@ -108,10 +110,77 @@ The test infrastructure is fully headless and deterministic:
 - **Type-Check Gate**: `tsc --noEmit` must pass with 0 errors before any commit or PR merge.
 - **Linter Gate**: ESLint 9 must report 0 errors and 0 warnings.
 - **Code Style Gate**: Prettier must verify all source files without formatting deviations.
+- **Test Gate**: `npm test` (server integration + client unit suites) must pass.
+- **Build Gate**: `npm run build` must succeed for both workspaces.
 
 ---
 
 ## 3. Sprint Verification Logs
+
+### 3.0e Sprint 5.0 — Production Readiness Verification
+
+**Automated (server):** `production/production.test.ts` — readiness `200` / `503` by database state, production env validation (missing `MONGODB_URI`, short or placeholder `JWT_ACCESS_SECRET` rejected), built-client serving: `index.html` fallback for client routes with `no-cache`, immutable caching for `/assets/*`, and JSON 404s preserved for unknown `/api/*` and `/health/*` paths (8 tests).
+
+**Container smoke run:** `docker compose up --build` (13/13 passed): client routes served as `index.html` with `no-cache`, hashed assets `immutable`, CSP allows OpenStreetMap tiles, unknown `/api` path keeps a JSON 404, container runs as `node`, register / login, `promote-admin.js` inside the image, same-origin Socket.IO handshake and `incident:created` delivery. Readiness returned `503` with MongoDB stopped and recovered to `200` 12 s after it restarted, without restarting the app.
+
+### 3.0d Sprints 3.10 & 4.0 — Admin Console, Map, Real-Time Verification
+
+**Automated (server):** `realtime/socket.test.ts` — anonymous / invalid / inactive handshakes rejected, `incident:created` broadcast, `incident:assigned` only to the assignee while everyone gets `incident:updated` (summary payload without `history` / `users`), status change broadcast, deactivation disconnects sockets, token expiry disconnects sockets while tokens longer than Node's ~24.8-day timer limit stay connected (7 tests). `incident/lifecycle.test.ts` adds the `users` lookup (no emails) and `createdBy` filter (2 tests).
+
+**End-to-end browser run** (19/19 passed): report via map click, "Reported by me" scope, map view markers, **live assignment notice to the responder**, **citizen detail updating without reload** when the responder changes status, names in history, responder resolve, admin console access control, self-row lock, role change persisted, deactivation signs the user out, unknown incident.
+
+### 3.0c Sprint 3.9 — Incident Experience Verification
+
+**Automated (client, Vitest):** `incident.permissions.test.ts` (UI lifecycle rules match the server: assignee/admin actions, admin-only reopen, no start while unassigned, admin-only assignment of unresolved incidents) and `incident.schemas.test.ts` (report form validation, NaN coordinates, ranges, categories) — 7 tests.
+
+**End-to-end smoke** (headless Chrome over DevTools Protocol, API on in-memory MongoDB; admin created with the `admin:promote` CLI, responder role granted via `PATCH /users/:id`) — 18/18 passed:
+
+| Role      | Scenarios                                                                                                       |
+| :-------- | :-------------------------------------------------------------------------------------------------------------- |
+| Citizen   | Report form + map render, map click fills coordinates, submit → detail page, no actions shown, incident in list |
+| Admin     | Assign form without "Start work" while unassigned, responder directory, assignment recorded in history          |
+| Responder | "Assigned to me" filter, start work → in progress, resolve → resolved, no reopen button                         |
+| Admin     | Reopen available (assignment hidden once resolved), reopen recorded                                             |
+| Any       | Status filter from URL, filter change updates URL + list, malformed / unknown incident id → not found           |
+
+### 3.0b Sprint 3.8 — Frontend Auth Flow Verification
+
+Manual end-to-end smoke run (headless Chrome driven over the DevTools Protocol, API on an in-memory MongoDB). No automated client test suite exists yet.
+
+| Scenario                                             | Result  |
+| :--------------------------------------------------- | :-----: |
+| Register → auto sign-in → `/account` shows profile   | ✅ Pass |
+| Token stored in `sessionStorage`                     | ✅ Pass |
+| `/login` redirects an already signed-in user         | ✅ Pass |
+| Sign out → `/login`, token cleared                   | ✅ Pass |
+| Empty login form shows field errors                  | ✅ Pass |
+| Wrong password shows server message                  | ✅ Pass |
+| Anonymous `/account` → `/login` → back to `/account` | ✅ Pass |
+| Invalid stored token cleared → `/login`              | ✅ Pass |
+
+### 3.0a Sprint 3.7 — Admin User Management Verification
+
+Automated in `server/tests/integration/user/admin-users.test.ts` (14 tests).
+
+| Area          | Scenarios                                                                                                                                               |
+| :------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Directory     | Newest-first pagination, no sensitive fields, `role` / `isActive` filters, invalid/unknown params 400, non-admin 403, anonymous 401                     |
+| Role & status | Promote citizen → responder, deactivate (existing token rejected 401), reactivate, admin demotes another admin                                          |
+| Guards        | Self-demotion / self-deactivation 403, citizen self-elevation 403, empty / invalid / profile-field bodies 400, unknown user 404                         |
+| Bootstrap     | `promoteToAdmin` promotes + reactivates by case-insensitive email; unknown email 404. CLI exit code 1 on missing arg / unreachable DB verified manually |
+
+### 3.0 Sprint 3.6 — Assignment & Status Lifecycle Verification
+
+Automated in `server/tests/integration/incident/lifecycle.test.ts` (20 tests).
+
+| Area        | Scenarios                                                                                                                                                                                   |
+| :---------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Assignment  | Admin assigns (200 + history), reassignment, citizen/responder 403, unauthenticated 401, non-responder/inactive/unknown 400, malformed/extra fields 400, unknown incident 404, resolved 409 |
+| Lifecycle   | Full `open → in_progress → resolved → open`, history order and actors, detail exposes history / list does not                                                                               |
+| Permissions | Unassigned responder 403, citizen 403, responder reopen 403                                                                                                                                 |
+| Transitions | Skipped/same-status transitions 409, unassigned start 409, invalid status/extra fields 400, unknown incident 404                                                                            |
+| Concurrency | Two simultaneous `in_progress → resolved` requests: exactly one 200, one 409, single history entry                                                                                          |
+| Filtering   | `assignedTo` filter returns only the responder's incidents; malformed value 400                                                                                                             |
 
 ### 3.1 Sprint 3.2 — Create Incident API Verification
 
