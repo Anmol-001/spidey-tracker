@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { tokenStorage } from '../../../services/token.storage';
-import { getCurrentUser, login, register } from '../services/auth.api';
+import { refreshSession } from '../../../services/api.client';
+import { getCurrentUser, login, logout, register } from '../services/auth.api';
 import type { AuthUser } from '../auth.types';
 
 export const AUTH_USER_QUERY_KEY = ['auth', 'me'] as const;
@@ -15,34 +16,41 @@ export interface AuthState {
 }
 
 /**
- * Current session: the stored token plus the profile it resolves to.
- * The token is part of the query key, so signing in as someone else never reuses a cached profile.
+ * Current session: the in-memory access token plus the profile it resolves to.
+ * The profile key ignores the token, so a routine token refresh never refetches it;
+ * the whole query cache is dropped when a session ends (see App.tsx).
  */
 export function useAuth(): AuthState {
-  const token = useSyncExternalStore(tokenStorage.subscribe, tokenStorage.get);
+  const session = useSyncExternalStore(tokenStorage.subscribe, tokenStorage.getSnapshot);
+  const signedIn = session.token !== null;
 
   const query = useQuery({
-    queryKey: [...AUTH_USER_QUERY_KEY, token],
+    queryKey: AUTH_USER_QUERY_KEY,
     queryFn: getCurrentUser,
-    enabled: token !== null,
+    enabled: signedIn,
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
 
   let status: AuthStatus = 'loading';
-  if (token === null) status = 'anonymous';
+  if (session.state === 'unavailable') status = 'error';
+  else if (session.state === 'restoring') status = 'loading';
+  else if (!signedIn) status = 'anonymous';
   else if (query.data) status = 'authenticated';
   else if (query.isError) status = 'error';
 
   return {
-    user: token === null ? undefined : query.data,
+    user: signedIn ? query.data : undefined,
     status,
-    retry: () => void query.refetch(),
+    retry: () => {
+      if (session.state === 'unavailable') void refreshSession().catch(() => undefined);
+      else void query.refetch();
+    },
   };
 }
 
 /**
- * Signs in and stores the access token.
+ * Signs in and keeps the access token in memory (the server sets the refresh cookie).
  */
 export function useLogin() {
   return useMutation({
@@ -65,12 +73,12 @@ export function useRegister() {
 }
 
 /**
- * Returns a sign-out function that drops the token and every cached server response.
+ * Returns a sign-out function: ends the session on the server, then locally.
+ * Signs out locally even if the server can't be reached.
  */
-export function useLogout(): () => void {
-  const queryClient = useQueryClient();
-  return () => {
+export function useLogout(): () => Promise<void> {
+  return async () => {
+    await logout().catch(() => undefined);
     tokenStorage.clear();
-    queryClient.clear();
   };
 }

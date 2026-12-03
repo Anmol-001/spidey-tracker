@@ -17,8 +17,9 @@ export const Navbar: React.FC = () => {
   const logout = useLogout();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    // Wait for the server to revoke the session before a new sign-in can start
+    await logout();
     navigate('/login');
   };
 
@@ -83,7 +84,7 @@ export const Navbar: React.FC = () => {
                     {user.role}
                   </Badge>
                 </Link>
-                <button type="button" onClick={handleLogout} className={NAV_LINK}>
+                <button type="button" onClick={() => void handleLogout()} className={NAV_LINK}>
                   <LogOut className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
                   <span className={NAV_LABEL}>Sign out</span>
                 </button>

@@ -14,6 +14,13 @@ export async function login(payload: { email: string; password: string }): Promi
 }
 
 /**
+ * Ends the session on the server: revokes the refresh token and clears its cookie.
+ */
+export async function logout(): Promise<void> {
+  await apiClient.post('/api/v1/auth/logout');
+}
+
+/**
  * Registers a new citizen account (does not sign in).
  */
 export async function register(payload: {

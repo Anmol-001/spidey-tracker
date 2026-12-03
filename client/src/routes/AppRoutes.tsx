@@ -2,8 +2,6 @@ import React from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { AppLayout } from '../layouts/AppLayout';
 import { NotFoundPage } from '../pages/NotFoundPage';
-import { LoginPage } from '../pages/LoginPage';
-import { RegisterPage } from '../pages/RegisterPage';
 import { AccountPage } from '../pages/AccountPage';
 import { GuestOnly } from '../features/auth/components/GuestOnly';
 import { RequireAuth } from '../features/auth/components/RequireAuth';
@@ -21,10 +19,18 @@ export const router = createBrowserRouter([
         lazy: () => import('../pages/HomePage').then((m) => ({ Component: m.HomePage })),
       },
       {
+        // Code-split: the forms pull in Zod, react-hook-form and the resolver
         element: <GuestOnly />,
         children: [
-          { path: 'login', element: <LoginPage /> },
-          { path: 'register', element: <RegisterPage /> },
+          {
+            path: 'login',
+            lazy: () => import('../pages/LoginPage').then((m) => ({ Component: m.LoginPage })),
+          },
+          {
+            path: 'register',
+            lazy: () =>
+              import('../pages/RegisterPage').then((m) => ({ Component: m.RegisterPage })),
+          },
         ],
       },
       {
