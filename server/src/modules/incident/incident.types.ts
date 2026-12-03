@@ -1,5 +1,10 @@
 import { Document, Model, Types } from 'mongoose';
-import { INCIDENT_STATUS, INCIDENT_SEVERITY, INCIDENT_CATEGORY } from './incident.constants.js';
+import {
+  INCIDENT_STATUS,
+  INCIDENT_SEVERITY,
+  INCIDENT_CATEGORY,
+  INCIDENT_HISTORY_ACTION,
+} from './incident.constants.js';
 
 /**
  * Derived TypeScript union types for Incident enums
@@ -7,6 +12,20 @@ import { INCIDENT_STATUS, INCIDENT_SEVERITY, INCIDENT_CATEGORY } from './inciden
 export type IncidentStatus = (typeof INCIDENT_STATUS)[keyof typeof INCIDENT_STATUS];
 export type IncidentSeverity = (typeof INCIDENT_SEVERITY)[keyof typeof INCIDENT_SEVERITY];
 export type IncidentCategory = (typeof INCIDENT_CATEGORY)[keyof typeof INCIDENT_CATEGORY];
+export type IncidentHistoryAction =
+  (typeof INCIDENT_HISTORY_ACTION)[keyof typeof INCIDENT_HISTORY_ACTION];
+
+/**
+ * Audit trail entry recorded atomically with each assignment or status change
+ */
+export interface IIncidentHistoryEntry {
+  action: IncidentHistoryAction;
+  actor: Types.ObjectId;
+  fromStatus?: IncidentStatus | null;
+  toStatus?: IncidentStatus | null;
+  assignee?: Types.ObjectId | null;
+  at: Date;
+}
 
 /**
  * Base Incident Domain Entity Interface
@@ -22,6 +41,7 @@ export interface IIncident {
   address?: string;
   createdBy: Types.ObjectId;
   assignedTo?: Types.ObjectId;
+  history: IIncidentHistoryEntry[];
   createdAt: Date;
   updatedAt: Date;
 }

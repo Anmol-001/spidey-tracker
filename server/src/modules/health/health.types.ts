@@ -6,4 +6,5 @@ export interface HealthStatusData {
   timestamp?: string;
   uptime?: number;
   environment?: string;
+  database?: 'connected' | 'disconnected';
 }

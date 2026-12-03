@@ -1,3 +1,4 @@
+import path from 'path';
 import express, { Express } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -14,8 +15,19 @@ import { apiRouter } from './routes/index.js';
 export function createApp(): Express {
   const app: Express = express();
 
-  // Security Headers
-  app.use(helmet());
+  // Client IPs for rate limiting when running behind N reverse proxies (0 = trust none)
+  app.set('trust proxy', config.trustProxy);
+
+  // Security Headers (CSP extended for OpenStreetMap tiles used by the client maps)
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          'img-src': ["'self'", 'data:', 'https://tile.openstreetmap.org'],
+        },
+      },
+    }),
+  );
 
   // Cross-Origin Resource Sharing
   app.use(
@@ -45,6 +57,27 @@ export function createApp(): Express {
 
   // API Version 1 Routes (Guarded by General API Rate Limiter)
   app.use('/api/v1', generalRateLimiter, apiRouter);
+
+  // Built client SPA (single-origin deployment); see docs/08-deployment.md
+  if (config.clientDistDir) {
+    const clientDir = path.resolve(config.clientDistDir);
+    app.use(
+      express.static(clientDir, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          // Vite emits content-hashed files under /assets, safe to cache forever
+          if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      }),
+    );
+    // Client-side routes fall back to index.html; API and health paths keep JSON 404s
+    app.get(/^\/(?!api\/|health(?:\/|$)|socket\.io\/).*/, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(clientDir, 'index.html'));
+    });
+  }
 
   // 404 Catch-All Handler
   app.use(notFoundHandler);

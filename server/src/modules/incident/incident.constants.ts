@@ -28,3 +28,24 @@ export const INCIDENT_CATEGORY = {
   NATURAL_DISASTER: 'natural_disaster',
   OTHER: 'other',
 } as const;
+
+/**
+ * Incident History Actions (audit trail entries)
+ */
+export const INCIDENT_HISTORY_ACTION = {
+  ASSIGNED: 'assigned',
+  STATUS_CHANGED: 'status_changed',
+} as const;
+
+/**
+ * Allowed status transitions. Any transition not listed is rejected.
+ * Reopening a resolved incident is additionally restricted to admins (see IncidentService).
+ */
+export const INCIDENT_STATUS_TRANSITIONS: Record<
+  (typeof INCIDENT_STATUS)[keyof typeof INCIDENT_STATUS],
+  readonly (typeof INCIDENT_STATUS)[keyof typeof INCIDENT_STATUS][]
+> = {
+  [INCIDENT_STATUS.OPEN]: [INCIDENT_STATUS.IN_PROGRESS],
+  [INCIDENT_STATUS.IN_PROGRESS]: [INCIDENT_STATUS.RESOLVED],
+  [INCIDENT_STATUS.RESOLVED]: [INCIDENT_STATUS.OPEN],
+};

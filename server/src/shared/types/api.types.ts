@@ -15,3 +15,15 @@ export interface ApiErrorDetails {
   code: string;
   details?: unknown;
 }
+
+/**
+ * Pagination metadata returned by paginated list endpoints
+ */
+export interface PaginationMetaDto {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}

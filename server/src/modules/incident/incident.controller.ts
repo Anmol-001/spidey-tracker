@@ -64,6 +64,54 @@ export class IncidentController {
       next(error);
     }
   };
+
+  /**
+   * Handles incident assignment to a responder (admin only)
+   *
+   * @param req - Express Request containing validated ID param and responderId body
+   * @param res - Express Response returning HTTP 200 OK with updated incident detail DTO
+   * @param next - Express NextFunction for forwarding unhandled errors
+   */
+  public assignIncident = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const incident = await incidentService.assignIncident(
+        req.params['id'] as string,
+        req.body,
+        req.user!.id,
+      );
+      res.status(200).json(successResponse('Incident assigned successfully', incident));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * Handles incident status transitions (admin or assigned responder)
+   *
+   * @param req - Express Request containing validated ID param and status body
+   * @param res - Express Response returning HTTP 200 OK with updated incident detail DTO
+   * @param next - Express NextFunction for forwarding unhandled errors
+   */
+  public updateIncidentStatus = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const incident = await incidentService.updateIncidentStatus(
+        req.params['id'] as string,
+        req.body,
+        req.user!,
+      );
+      res.status(200).json(successResponse('Incident status updated successfully', incident));
+    } catch (error) {
+      next(error);
+    }
+  };
 }
 
 export const incidentController = new IncidentController();

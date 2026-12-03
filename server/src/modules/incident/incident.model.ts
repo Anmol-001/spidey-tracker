@@ -1,5 +1,10 @@
 import { Schema, model, models } from 'mongoose';
-import { INCIDENT_STATUS, INCIDENT_CATEGORY, INCIDENT_SEVERITY } from './incident.constants.js';
+import {
+  INCIDENT_STATUS,
+  INCIDENT_CATEGORY,
+  INCIDENT_SEVERITY,
+  INCIDENT_HISTORY_ACTION,
+} from './incident.constants.js';
 import { IIncidentDocument, IIncidentModel } from './incident.types.js';
 
 const incidentSchema = new Schema<IIncidentDocument, IIncidentModel>(
@@ -74,6 +79,24 @@ const incidentSchema = new Schema<IIncidentDocument, IIncidentModel>(
       ref: 'User',
       default: null,
       index: true,
+    },
+    history: {
+      type: [
+        {
+          _id: false,
+          action: {
+            type: String,
+            enum: Object.values(INCIDENT_HISTORY_ACTION),
+            required: true,
+          },
+          actor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+          fromStatus: { type: String, enum: [...Object.values(INCIDENT_STATUS), null] },
+          toStatus: { type: String, enum: [...Object.values(INCIDENT_STATUS), null] },
+          assignee: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+          at: { type: Date, required: true },
+        },
+      ],
+      default: [],
     },
   },
   {

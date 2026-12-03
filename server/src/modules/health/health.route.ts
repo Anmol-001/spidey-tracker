@@ -10,4 +10,11 @@ const router: Router = Router();
  */
 router.get('/', healthController.getHealth);
 
+/**
+ * @route GET /health/ready
+ * @desc Readiness probe (database connectivity); 503 when not ready
+ * @access Public
+ */
+router.get('/ready', healthController.getReadiness);
+
 export const healthRouter = router;

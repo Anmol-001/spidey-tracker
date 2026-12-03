@@ -1,4 +1,4 @@
-import { Schema, model } from 'mongoose';
+import { Schema, model, models } from 'mongoose';
 import { IUserDocument, IUserModel, USER_ROLES } from './user.types.js';
 
 const userSchema = new Schema<IUserDocument, IUserModel>(
@@ -54,4 +54,5 @@ const userSchema = new Schema<IUserDocument, IUserModel>(
   },
 );
 
-export const User = model<IUserDocument, IUserModel>('User', userSchema, 'users');
+export const User =
+  (models['User'] as IUserModel) || model<IUserDocument, IUserModel>('User', userSchema, 'users');

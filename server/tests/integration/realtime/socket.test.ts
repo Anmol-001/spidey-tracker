@@ -1,0 +1,170 @@
+import http from 'http';
+import type { AddressInfo } from 'net';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { io as ioClient, type Socket } from 'socket.io-client';
+import jwt from 'jsonwebtoken';
+import { app } from '../../../src/app.js';
+import { config } from '../../../src/shared/config/config.js';
+import { socketManager } from '../../../src/shared/socket/socket.server.js';
+import { api } from '../../helpers/request.helper.js';
+import { createAuthenticatedUser } from '../../helpers/auth.helper.js';
+import { buildIncidentPayload } from '../../fixtures/incident.fixture.js';
+
+let server: http.Server;
+let url: string;
+const open: Socket[] = [];
+
+beforeAll(async () => {
+  server = http.createServer(app);
+  socketManager.initialize(server);
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterEach(() => {
+  open.splice(0).forEach((s) => s.disconnect());
+});
+
+afterAll(async () => {
+  await socketManager.close(); // also closes the HTTP server
+});
+
+function connect(token?: string): Promise<Socket> {
+  return new Promise((resolve, reject) => {
+    const socket = ioClient(url, {
+      auth: token ? { token } : {},
+      transports: ['websocket'],
+      reconnection: false,
+      forceNew: true,
+    });
+    open.push(socket);
+    socket.once('connect', () => resolve(socket));
+    socket.once('connect_error', reject);
+  });
+}
+
+function nextEvent<T = Record<string, unknown>>(socket: Socket, event: string, ms = 3000) {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`No ${event} within ${ms}ms`)), ms);
+    socket.once(event, (payload: T) => {
+      clearTimeout(timer);
+      resolve(payload);
+    });
+  });
+}
+
+/** Resolves true if the event arrives within ms, false otherwise */
+function receives(socket: Socket, event: string, ms = 500): Promise<boolean> {
+  return nextEvent(socket, event, ms).then(
+    () => true,
+    () => false,
+  );
+}
+
+describe('Socket.IO real-time gateway', () => {
+  it('rejects connections without a valid token', async () => {
+    await expect(connect()).rejects.toThrow('Unauthorized');
+    await expect(connect('not.a.token')).rejects.toThrow('Unauthorized');
+  });
+
+  it('rejects tokens of inactive users', async () => {
+    const { token } = await createAuthenticatedUser('citizen', { isActive: false });
+    await expect(connect(token)).rejects.toThrow('Unauthorized');
+  });
+
+  it('broadcasts incident:created to authenticated clients', async () => {
+    const watcher = await createAuthenticatedUser('responder');
+    const reporter = await createAuthenticatedUser('citizen');
+    const socket = await connect(watcher.token);
+
+    const event = nextEvent(socket, 'incident:created');
+    const res = await api
+      .post('/api/v1/incidents')
+      .set(reporter.headers)
+      .send(buildIncidentPayload())
+      .expect(201);
+
+    const payload = await event;
+    expect(payload['id']).toBe(res.body.data.id);
+    expect(payload['status']).toBe('open');
+  });
+
+  it('notifies only the assignee with incident:assigned and everyone with incident:updated', async () => {
+    const admin = await createAuthenticatedUser('admin');
+    const responder = await createAuthenticatedUser('responder');
+    const citizen = await createAuthenticatedUser('citizen');
+    const created = await api
+      .post('/api/v1/incidents')
+      .set(citizen.headers)
+      .send(buildIncidentPayload())
+      .expect(201);
+    const id: string = created.body.data.id;
+
+    const responderSocket = await connect(responder.token);
+    const citizenSocket = await connect(citizen.token);
+
+    const assigned = nextEvent(responderSocket, 'incident:assigned');
+    const updated = nextEvent(citizenSocket, 'incident:updated');
+    const citizenAssigned = receives(citizenSocket, 'incident:assigned');
+
+    await api
+      .patch(`/api/v1/incidents/${id}/assign`)
+      .set(admin.headers)
+      .send({ responderId: responder.user._id.toString() })
+      .expect(200);
+
+    const assignedPayload = await assigned;
+    const updatedPayload = await updated;
+    expect(assignedPayload['assignedTo']).toBe(responder.user._id.toString());
+    expect(updatedPayload['id']).toBe(id);
+    // Broadcasts carry the summary only: no audit trail or user lookup
+    expect(updatedPayload['history']).toBeUndefined();
+    expect(updatedPayload['users']).toBeUndefined();
+    expect(await citizenAssigned).toBe(false);
+
+    const statusUpdate = nextEvent(citizenSocket, 'incident:updated');
+    await api
+      .patch(`/api/v1/incidents/${id}/status`)
+      .set(responder.headers)
+      .send({ status: 'in_progress' })
+      .expect(200);
+    expect((await statusUpdate)['status']).toBe('in_progress');
+  });
+
+  it('disconnects a user’s sockets when an admin deactivates them', async () => {
+    const admin = await createAuthenticatedUser('admin');
+    const citizen = await createAuthenticatedUser('citizen');
+    const socket = await connect(citizen.token);
+
+    const disconnected = nextEvent<string>(socket, 'disconnect');
+    await api
+      .patch(`/api/v1/users/${citizen.user._id.toString()}`)
+      .set(admin.headers)
+      .send({ isActive: false })
+      .expect(200);
+
+    expect(await disconnected).toBe('io server disconnect');
+  });
+
+  describe('token expiry', () => {
+    async function tokenFor(expiresIn: jwt.SignOptions['expiresIn']): Promise<string> {
+      const { user } = await createAuthenticatedUser('citizen');
+      return jwt.sign({ sub: user._id.toString(), email: user.email }, config.jwtAccessSecret, {
+        algorithm: 'HS256',
+        expiresIn,
+      });
+    }
+
+    it('disconnects the socket when its access token expires', async () => {
+      const socket = await connect(await tokenFor(2));
+      expect(await nextEvent<string>(socket, 'disconnect', 4000)).toBe('io server disconnect');
+    });
+
+    it('keeps long-lived tokens connected (timer delay above the 2^31-1 ms limit)', async () => {
+      const socket = await connect(await tokenFor('30d'));
+      // Without the cap the server drops it ~1 ms in, possibly before a listener could attach
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(socket.connected).toBe(true);
+    });
+  });
+});

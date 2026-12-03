@@ -73,6 +73,31 @@ export const incidentQuerySchema = z
         errorMap: () => ({ message: 'Invalid incident category filter' }),
       })
       .optional(),
+    assignedTo: z.string().trim().regex(OBJECT_ID_REGEX, 'Invalid assignedTo user ID').optional(),
+    createdBy: z.string().trim().regex(OBJECT_ID_REGEX, 'Invalid createdBy user ID').optional(),
+  })
+  .strict();
+
+/**
+ * Validation schema for assigning an incident (PATCH /incidents/:id/assign)
+ */
+export const assignIncidentSchema = z
+  .object({
+    responderId: z
+      .string({ required_error: 'Responder ID is required' })
+      .trim()
+      .regex(OBJECT_ID_REGEX, 'Invalid responder ID format'),
+  })
+  .strict();
+
+/**
+ * Validation schema for changing incident status (PATCH /incidents/:id/status)
+ */
+export const updateIncidentStatusSchema = z
+  .object({
+    status: z.enum(Object.values(INCIDENT_STATUS) as [IncidentStatus, ...IncidentStatus[]], {
+      errorMap: () => ({ message: 'Invalid incident status' }),
+    }),
   })
   .strict();
 
