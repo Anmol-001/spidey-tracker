@@ -183,7 +183,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "{{apiVersion}}", "auth", "login"]
             },
-            "description": "Authenticates user credentials, generates JWT access token, and automatically stores accessToken in Postman environment."
+            "description": "Authenticates user credentials and returns a 15-minute JWT access token (stored as `accessToken` in the Postman environment). Also sets the httpOnly `spidey_refresh` session cookie, which Postman keeps in its cookie jar for the refresh and logout requests."
           },
           "response": []
         },
@@ -229,6 +229,71 @@
               "path": ["api", "{{apiVersion}}", "auth", "me"]
             },
             "description": "Protected probe endpoint verifying JWT authentication middleware."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /auth/refresh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "if (response.success && response.data && response.data.accessToken) {",
+                  "    pm.environment.set(\"accessToken\", response.data.accessToken);",
+                  "}",
+                  "",
+                  "pm.test(\"Refresh returned a new access token\", function () {",
+                  "    pm.expect(response.data).to.have.property(\"accessToken\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "auth", "refresh"]
+            },
+            "description": "Exchanges the `spidey_refresh` cookie (set by login) for a new access token and rotates the cookie. No body and no Authorization header. Run **POST /auth/login** first; `401 Session expired` means the cookie is missing, expired or revoked. Reusing an already-rotated cookie more than 30 s later revokes the whole session."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /auth/logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 204 No Content\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "",
+                  "pm.environment.unset(\"accessToken\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "auth", "logout"]
+            },
+            "description": "Revokes the session behind the `spidey_refresh` cookie and clears it. Always `204`, even without a cookie. Access tokens already issued stay valid until they expire (15 min)."
           },
           "response": []
         }

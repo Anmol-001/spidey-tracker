@@ -2,7 +2,7 @@
 
 ## 1. Resilience & Connection Management
 
-- Database operations must be managed through `src/config/database.ts`.
+- Database operations must be managed through `src/shared/config/database.ts`.
 - The server must support standalone startup with automated retry intervals if MongoDB is temporarily unreachable.
 - Use explicit timeouts (`serverSelectionTimeoutMS: 5000`).
 

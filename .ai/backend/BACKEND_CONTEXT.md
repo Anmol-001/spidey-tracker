@@ -38,6 +38,6 @@ HTTP Request / WebSocket Event
 ## 3. Mandatory Backend Rules
 
 - **TypeScript Strict Mode**: Zero `any`. Always specify return types on functions and methods.
-- **Environment Validation**: All environment variables must pass Zod schema in `src/config/config.ts`.
-- **Structured Logging**: Always log through `src/config/logger.ts`, never raw `console.log`.
+- **Environment Validation**: All environment variables must pass Zod schema in `src/shared/config/config.ts`.
+- **Structured Logging**: Always log through `src/shared/config/logger.ts`, never raw `console.log`.
 - **Operational Errors**: Always throw `ApiError(statusCode, message, errorCode, details)`.

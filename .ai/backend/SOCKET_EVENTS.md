@@ -3,7 +3,7 @@
 ## 1. Gateway Lifecycle
 
 - Socket.IO gateway: `server/src/shared/socket/socket.server.ts` (`socketManager`), initialized in `server.ts` on the HTTP server.
-- Handshake auth: `{ auth: { token } }` verified with `resolveAuthenticatedUser` (same rules as HTTP `authenticateUser`). Sockets are cut when the token expires or the user is deactivated (`socketManager.disconnectUser`).
+- Handshake auth: `{ auth: { token } }` verified with `resolveAuthenticatedUser` (same rules as HTTP `authenticateUser`). Sockets are cut when the token expires or the user is deactivated (`socketManager.disconnectUser`); the client then renews its access token and reconnects.
 - Rooms: `authenticated` (every signed-in socket) and `user:<id>` (personal notifications).
 - `socketManager.emitToRoom` is a no-op when the gateway is not initialized, so services publish unconditionally and HTTP-only tests are unaffected.
 
@@ -19,5 +19,5 @@ All events follow `[domain]:[action]`. Publish from the domain's `*.events.ts` m
 
 ## 3. Client
 
-- `client/src/services/socket.client.ts` connects with the current access token; `useIncidentRealtime` (mounted via `RealtimeNotifications` in `AppLayout`) invalidates incident queries on events and surfaces assignment notices.
+- `client/src/services/socket.client.ts` connects with the current access token; `useIncidentRealtime` (mounted via `RealtimeNotifications` in `AppLayout`) invalidates incident queries on events and surfaces assignment notices. On a server-side cut (`io server disconnect`) or an `Unauthorized` handshake error it calls `refreshSession()`; the new token reconnects the socket.
 - Tests: `server/tests/integration/realtime/socket.test.ts`.

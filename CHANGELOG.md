@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.1.0] - 2026-12-03 (Sprint 5.1 Sessions & Zod 4)
+
+### Added
+
+- Refresh-token sessions: `POST /api/v1/auth/refresh` (new access token, rotated cookie) and `POST /api/v1/auth/logout` (`204`, revokes the session). Login now also sets the `spidey_refresh` cookie: httpOnly, `SameSite=Strict`, `Path=/api/v1/auth`, `Secure` in production, 7-day sliding lifetime.
+- `refresh_tokens` collection: SHA-256 hash only, TTL index on `expiresAt`, one `familyId` per login. Every refresh rotates the token; a token reused more than 30 s after rotation revokes its whole family. Deactivating a user deletes all of their sessions.
+- Client silent renewal: the session is restored from the cookie on page load; a `401` triggers one shared refresh and replays the request; the socket renews its token when the server cuts it off.
+- `server/tests/integration/auth/session.test.ts` (7 tests) and `client/src/services/api.client.test.ts` (4 tests).
+
+### Changed
+
+- The access token lives in memory only (was `sessionStorage`); sessions now survive reloads, new tabs and access-token expiry.
+- Zod 3.25 → 4.6.7 (server and client), `@hookform/resolvers` 3 → 5.9.2. Custom validation messages and parsed outputs are unchanged; email is trimmed and lower-cased before the format check.
+- Login and register pages are code-split: main bundle 566 kB → 434 kB.
+- `docs/04-database.md` rewritten to match the models; `docs/05-api.md` auth responses corrected; `docs/06-roadmap.md` brought up to date.
+
+### Removed
+
+- Unused `createUserSchema` / `CreateUserInput` (users are created only through registration).
+
+### Security
+
+- Advisory GHSA-mrhx-c7xc-m3w5 fixed by the Zod 4 upgrade; `npm audit` reports 0 vulnerabilities.
+- No token is kept in Web Storage, so a script injected into the page cannot read a long-lived credential.
+- Note: messages Zod writes itself (where no custom message is set, e.g. an unknown key under `.strict()`) use Zod 4 wording.
+
 ## [5.0.0] - 2026-12-03 (Sprint 5.0 Production Readiness)
 
 ### Added

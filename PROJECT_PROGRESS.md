@@ -8,7 +8,7 @@
 
 **Development Methodology:** Sprint-Based Development
 
-**Current Status:** Sprint 5.0 Implemented — pending review ✅
+**Current Status:** Sprint 5.1 Implemented — pending review ✅
 
 ---
 
@@ -35,7 +35,8 @@
 | Sprint 3.10 | ✅ Complete | Admin console, incident map view, "Reported by me", usernames in history               |
 | Sprint 4.0  | ✅ Complete | Real-time updates: authenticated Socket.IO, live refresh, assignment notices           |
 | Sprint 5.0  | ✅ Complete | Production readiness: Docker, CI, config hardening, readiness probe, deployment guide  |
-| Backlog     | ⏳ Planned  | File attachments, dashboard & analytics, refresh-token sessions                        |
+| Sprint 5.1  | ✅ Complete | Refresh-token sessions (httpOnly cookie, rotation, reuse detection), Zod 4 upgrade     |
+| Backlog     | ⏳ Planned  | File attachments, dashboard & analytics                                                |
 
 ---
 
@@ -71,6 +72,7 @@
 - ✅ Role-based authorization middleware (`authorizeRoles`)
 - ✅ Granular role access control (`citizen`, `responder`, `admin`)
 - ✅ Standardized `401 Unauthorized` and `403 Forbidden` error handling
+- ✅ Refresh-token sessions (`POST /auth/refresh`, `POST /auth/logout`): httpOnly `SameSite=Strict` cookie, hashed storage with TTL, rotation with 30 s concurrency grace, reuse detection, revocation on logout and deactivation
 
 ### User Profile Module
 
@@ -140,6 +142,8 @@
 - ✅ Admin console (`/admin/users`): role and activation management
 - ✅ Incident map overview, "Reported by me" scope, usernames in history
 - ✅ Real-time incident refresh and assignment notices over Socket.IO
+- ✅ Sessions survive reloads and token expiry: in-memory access token, one shared refresh on `401` or socket cut-off, request replay; no token in Web Storage
+- ✅ Login and register pages code-split (form libraries out of the main bundle: 434 kB)
 
 ---
 
@@ -156,10 +160,8 @@
 
 # Next Milestone
 
-- File / photo attachments on incidents
+- File / photo attachments on incidents (needs a storage decision: Docker volume vs S3-compatible)
 - Dashboard & analytics
-- Refresh-token sessions (httpOnly cookie) replacing the `sessionStorage` access token
-- Zod 4 migration (clears advisory GHSA-mrhx-c7xc-m3w5; not reachable today: no collection schemas)
 
 ---
 

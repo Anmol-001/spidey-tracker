@@ -45,17 +45,29 @@ server/
 │       ├── auth/
 │       │   ├── register.test.ts    # POST /api/v1/auth/register contract & conflict tests
 │       │   ├── login.test.ts       # POST /api/v1/auth/login credentials & inactive user tests
-│       │   └── auth-me.test.ts     # GET /api/v1/auth/me identity probe & token rejection tests
+│       │   ├── auth-me.test.ts     # GET /api/v1/auth/me identity probe & token rejection tests
+│       │   └── session.test.ts     # Refresh cookie, rotation, reuse detection, logout, deactivation
 │       ├── user/
-│       │   └── profile.test.ts     # GET /api/v1/users/me profile, sanitization & single-query tests
+│       │   ├── profile.test.ts     # GET /api/v1/users/me profile, sanitization & single-query tests
+│       │   └── admin-users.test.ts # Admin user directory and role / status management
 │       ├── incident/
 │       │   ├── create.test.ts      # POST /api/v1/incidents creation, defaults & invariant guards
 │       │   ├── list.test.ts        # GET /api/v1/incidents pagination, filtering & ordering tests
-│       │   └── detail.test.ts      # GET /api/v1/incidents/:id detail retrieval, 404 & 400 tests
+│       │   ├── detail.test.ts      # GET /api/v1/incidents/:id detail retrieval, 404 & 400 tests
+│       │   └── lifecycle.test.ts   # Assignment, status transitions, history, concurrency
+│       ├── realtime/
+│       │   └── socket.test.ts      # Socket.IO auth, events, deactivation and token-expiry cut-off
+│       ├── production/
+│       │   └── production.test.ts  # Readiness probe, production config, built-client serving
 │       └── security/
 │           └── security.test.ts    # Auth rate limiting, 413 payload cap, health bypass, RBAC tests
 │
 └── vitest.config.ts                # Server Vitest configuration
+
+client/src/
+├── features/incidents/incident.permissions.test.ts  # Which lifecycle actions each role sees
+├── features/incidents/incident.schemas.test.ts      # Report form validation
+└── services/api.client.test.ts                      # Token renewal: shared refresh, retry, sign-out
 ```
 
 ---
@@ -116,6 +128,16 @@ The test infrastructure is fully headless and deterministic:
 ---
 
 ## 3. Sprint Verification Logs
+
+### 3.0f Sprint 5.1 — Refresh-Token Sessions & Zod 4 Verification
+
+**Automated (server):** `auth/session.test.ts` (7 tests) — login sets an `HttpOnly`, `SameSite=Strict` cookie scoped to `/api/v1/auth` and stores only the token hash; refresh returns a working access token and rotates the cookie; two simultaneous refreshes with one cookie both succeed and rotate it once; a replaced token reused after the 30 s grace window revokes the whole session; logout revokes and clears the cookie (idempotent); missing, unknown, expired tokens and inactive users are rejected; deactivation deletes the user's sessions so reactivation does not revive them. Mutation check: removing the atomic claim or the family revocation each fails exactly one of these tests.
+
+**Automated (client):** `services/api.client.test.ts` (4 tests) — concurrent 401s share one refresh and are replayed; a rejected refresh signs out; a network failure keeps the session; an unreachable server during the initial restore reports `unavailable` and recovers on retry. Mutation check: removing the shared in-flight refresh fails the first test.
+
+**Browser run** (headless Chrome, in-memory MongoDB, 20 s access tokens) — 19/19 against the dev server and 20/20 against the production build on one origin: sign-in; refresh cookie invisible to page scripts and no token in Web Storage; cookie flags (`Secure` in production, kept by Chrome on `http://localhost`); reload restores the session; after expiry the socket is renewed and live updates still arrive; navigation after expiry renews transparently; simultaneous refreshes; sign-out survives reload; deactivation signs an open page out; register and report forms validate with Zod 4.
+
+**Zod 4 migration:** every request, env and form schema was run on a fixed set of good and bad inputs before (Zod 3.25.76) and after (Zod 4.6.7). Parsed values and all custom messages are identical; only Zod's built-in default messages changed wording (e.g. `Expected string, received number` → `Invalid input: expected string, received number`, `Unrecognized key(s) in object: 'x'` → `Unrecognized key: "x"`). `npm audit`: 0 vulnerabilities.
 
 ### 3.0e Sprint 5.0 — Production Readiness Verification
 

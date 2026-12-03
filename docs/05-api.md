@@ -109,29 +109,25 @@ interface ApiResponse<T = unknown> {
 }
 ```
 
-- **Success Response `201 Created`**:
+- **Success Response `201 Created`** (registration does not sign in; new accounts are always `citizen`):
 
 ```json
 {
   "success": true,
   "message": "User registered successfully",
   "data": {
-    "user": {
-      "id": "66b1a2c3d4e5f6a7b8c9d0e1",
-      "username": "peterparker",
-      "email": "peter.parker@dailybugle.com",
-      "role": "citizen",
-      "isActive": true,
-      "createdAt": "2026-08-08T02:00:00.000Z",
-      "updatedAt": "2026-08-08T02:00:00.000Z"
-    }
+    "id": "66b1a2c3d4e5f6a7b8c9d0e1",
+    "username": "peterparker",
+    "email": "peter.parker@dailybugle.com",
+    "createdAt": "2026-08-08T02:00:00.000Z",
+    "updatedAt": "2026-08-08T02:00:00.000Z"
   }
 }
 ```
 
 - **Error Responses**:
   - `400 Bad Request`: Validation failure (e.g. invalid email format or weak password).
-  - `409 Conflict`: Username or email already registered (`USERNAME_CONFLICT` or `EMAIL_CONFLICT`).
+  - `409 Conflict`: Username or email already registered (`CONFLICT`).
 
 ---
 
@@ -139,7 +135,7 @@ interface ApiResponse<T = unknown> {
 
 - **Method**: `POST`
 - **Route**: `/api/v1/auth/login`
-- **Description**: Authenticates user credentials and returns a signed JWT access token.
+- **Description**: Authenticates user credentials and starts a session: returns a short-lived JWT access token (`JWT_ACCESS_EXPIRES_IN`, 15 minutes by default) and sets the refresh token as an httpOnly cookie (see 4.4).
 - **Request Headers**: `Content-Type: application/json`
 - **Request Body**:
 
@@ -152,25 +148,33 @@ interface ApiResponse<T = unknown> {
 
 - **Success Response `200 OK`**:
 
+```
+Set-Cookie: spidey_refresh=<opaque token>; Max-Age=604800; Path=/api/v1/auth; HttpOnly; SameSite=Strict
+            (plus "; Secure" when NODE_ENV=production)
+```
+
 ```json
 {
   "success": true,
-  "message": "User logged in successfully",
+  "message": "Login successful",
   "data": {
     "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
     "user": {
       "id": "66b1a2c3d4e5f6a7b8c9d0e1",
       "username": "peterparker",
       "email": "peter.parker@dailybugle.com",
-      "role": "citizen"
+      "createdAt": "2026-08-08T02:00:00.000Z",
+      "updatedAt": "2026-08-08T02:00:00.000Z"
     }
   }
 }
 ```
 
+The refresh token never appears in a response body. Use `GET /api/v1/users/me` for the role.
+
 - **Error Responses**:
   - `400 Bad Request`: Missing or malformed email/password payload.
-  - `401 Unauthorized`: Invalid email or password credentials (`INVALID_CREDENTIALS`).
+  - `401 Unauthorized`: Invalid email or password, or a deactivated account (`UNAUTHORIZED`, message `Invalid email or password.`).
 
 ---
 
@@ -187,16 +191,50 @@ interface ApiResponse<T = unknown> {
   "success": true,
   "message": "Authenticated user retrieved successfully",
   "data": {
-    "user": {
-      "id": "66b1a2c3d4e5f6a7b8c9d0e1",
-      "email": "peter.parker@dailybugle.com"
-    }
+    "id": "66b1a2c3d4e5f6a7b8c9d0e1",
+    "username": "peterparker",
+    "email": "peter.parker@dailybugle.com",
+    "role": "citizen"
   }
 }
 ```
 
 - **Error Responses**:
   - `401 Unauthorized`: Missing, expired, or invalid Bearer token (`UNAUTHORIZED`).
+
+---
+
+### 4.4 Refresh Session
+
+- **Method**: `POST`
+- **Route**: `/api/v1/auth/refresh`
+- **Description**: Exchanges the `spidey_refresh` cookie for a new access token. Every call **rotates** the cookie: a new refresh token valid for 7 days replaces the old one, so a session stays alive while it is used and ends after 7 idle days.
+- **Request**: no body and no `Authorization` header; the browser sends the cookie (same-site requests only). Clients call it with credentials included (`withCredentials` / `credentials: 'include'`).
+- **Success Response `200 OK`** (with a `Set-Cookie` header carrying the new refresh token):
+
+```json
+{
+  "success": true,
+  "message": "Session refreshed",
+  "data": {
+    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  }
+}
+```
+
+- **Concurrent refreshes**: when two requests (e.g. two tabs) present the same cookie at once, only one rotates it. A token rotated less than 30 seconds ago still returns an access token, but without a new cookie: the browser already holds the newer one.
+- **Reuse detection**: a replaced token presented again after those 30 seconds is treated as stolen. The whole session (every token issued since that login) is revoked and the call fails with `401`.
+- **Error Responses**:
+  - `401 Unauthorized`: missing, unknown, expired, revoked or reused cookie, or a deactivated account (`UNAUTHORIZED`, message `Session expired`). The response also clears the cookie.
+
+---
+
+### 4.5 Logout
+
+- **Method**: `POST`
+- **Route**: `/api/v1/auth/logout`
+- **Description**: Ends the current session: revokes every refresh token of the session the cookie belongs to and clears the cookie. Needs no access token, so it works after the access token has expired. Idempotent.
+- **Success Response**: `204 No Content`, with a `Set-Cookie` header that clears `spidey_refresh`.
 
 ---
 
@@ -715,13 +753,21 @@ Global request body parsing limit is strictly capped at **1MB** (`1mb`) for JSON
 - **`GET /api/v1/users/me`** is the **canonical user profile endpoint**, returning the complete sanitized user profile optimized to reuse verified authentication context without redundant database round-trips.
 - **`GET /api/v1/auth/me`** is retained as a lightweight operational authentication and JWT token verification probe.
 
+### 8.5 Sessions (Refresh Tokens)
+
+- **Two tokens**: a short-lived JWT access token sent as `Authorization: Bearer` (kept in memory by the web client, never in `localStorage` / `sessionStorage`), and an opaque 256-bit refresh token in the `spidey_refresh` cookie.
+- **Cookie**: `HttpOnly` (unreadable by page scripts), `SameSite=Strict` (never sent by cross-site requests, which blocks CSRF on `/refresh` and `/logout`), `Path=/api/v1/auth` (not sent with ordinary API calls), `Secure` in production.
+- **Storage**: the `refresh_tokens` collection keeps only the SHA-256 hash of each token; a TTL index deletes expired ones.
+- **Rotation and reuse detection**: see 4.4. Logout revokes the session (4.5); deactivating a user (`PATCH /users/:id` with `isActive: false`) deletes all of their sessions, so reactivation does not revive them.
+- **Same-site requirement**: the web client and API must share a site (same origin, as in the Docker image, or `localhost` ports in development). A client on a different site would never receive the cookie.
+
 ---
 
 ## 9. Real-Time Events (Socket.IO)
 
 - **Endpoint**: same origin as the API (`/socket.io`, proxied by Vite in development).
 - **Authentication**: pass the access token in the handshake — `io(url, { auth: { token } })`. Missing, invalid or expired tokens and inactive users are rejected with `connect_error` `Unauthorized`.
-- **Lifetime**: the server disconnects a socket when its access token expires, and immediately when an admin deactivates the user (`PATCH /users/:id` with `isActive: false`). Clients reconnect with a fresh token.
+- **Lifetime**: the server disconnects a socket when its access token expires, and immediately when an admin deactivates the user (`PATCH /users/:id` with `isActive: false`). The web client then renews its access token through `POST /auth/refresh` and reconnects; a rejected renewal (e.g. deactivated account) signs it out.
 
 | Event               | Audience                    | Payload                           | Emitted after                            |
 | :------------------ | :-------------------------- | :-------------------------------- | :--------------------------------------- |

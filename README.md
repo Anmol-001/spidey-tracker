@@ -60,7 +60,8 @@ Detailed project documentation is available inside the **docs/** directory.
 - User Registration
 - User Login
 - Password hashing with bcryptjs (12 salt rounds)
-- JWT Access Token generation
+- JWT Access Token generation (short-lived, kept in memory by the client)
+- Refresh-token sessions: httpOnly, `SameSite=Strict` cookie, rotated on every refresh, reuse detection, revoked on logout and deactivation
 - JWT Authentication Middleware (`authenticateUser`)
 - Role-Based Authorization Middleware (`authorizeRoles`)
 - Role-aware request context (`req.user.role`)
@@ -93,6 +94,7 @@ Detailed project documentation is available inside the **docs/** directory.
 - Single database lookup optimization on canonical `/api/v1/users/me` endpoint
 - Fail-safe authorization error handling returning standardized `401 Unauthorized`, `403 Forbidden`, and `429 Too Many Requests` envelopes
 - Production startup refuses a missing `MONGODB_URI` or a weak / placeholder `JWT_ACCESS_SECRET`; database URIs are never logged
+- No token in Web Storage: the access token lives in memory; the refresh token is an httpOnly, `SameSite=Strict` cookie stored server-side only as a SHA-256 hash
 
 ### Code Quality
 
@@ -253,7 +255,27 @@ Registers a new user.
 POST /api/v1/auth/login
 ```
 
-Authenticates a user and returns a JWT access token.
+Authenticates a user, returns a JWT access token and sets the `spidey_refresh` session cookie (httpOnly).
+
+---
+
+### Refresh Session
+
+```http
+POST /api/v1/auth/refresh
+```
+
+Exchanges the session cookie for a new access token and rotates the cookie. Sessions end after 7 idle days.
+
+---
+
+### Logout
+
+```http
+POST /api/v1/auth/logout
+```
+
+Revokes the session and clears the cookie (`204 No Content`).
 
 ---
 
@@ -496,6 +518,8 @@ Domain Services (e.g. userService, incidentService)
 Sanitized DTO Response
 ```
 
+Sessions: login also sets the httpOnly `spidey_refresh` cookie. When the access token expires (a `401`, or the server closing the socket), the client calls `POST /api/v1/auth/refresh` once, stores the new access token in memory and retries; a reload restores the session the same way. See [docs/05-api.md](docs/05-api.md) §4.4 and §8.5.
+
 ---
 
 # 🛡️ Coding Standards
@@ -550,12 +574,12 @@ Every sprint undergoes:
 - Sprint 4.0 – Real-Time Updates (Socket.IO)
 
 - Sprint 5.0 – Production Readiness (Docker, CI, config hardening, deployment guide)
+- Sprint 5.1 – Refresh-Token Sessions & Zod 4 Upgrade
 
 ## 📅 Planned
 
 - File / photo attachments on incidents
 - Dashboard & analytics
-- Refresh tokens (httpOnly cookie) to replace the `sessionStorage` access token
 
 ---
 
