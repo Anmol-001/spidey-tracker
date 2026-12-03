@@ -5,7 +5,11 @@ import { z } from 'zod';
 const USERNAME_REGEX = /^[a-zA-Z0-9_-]+$/;
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
 
-const email = z.string().trim().min(1, 'Email is required').email('Enter a valid email address');
+const email = z
+  .string()
+  .trim()
+  .min(1, 'Email is required')
+  .pipe(z.email('Enter a valid email address'));
 
 export const loginSchema = z.object({
   email,

@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
+import { requiredError } from '../utils/validation.util.js';
 
 dotenv.config();
 
@@ -13,7 +14,7 @@ export const envSchema = z
     CORS_ORIGIN: z.string().default('http://localhost:5173'),
     LOG_LEVEL: z.enum(['info', 'warn', 'error', 'debug']).default('info'),
     JWT_ACCESS_SECRET: z
-      .string({ required_error: 'JWT_ACCESS_SECRET is required' })
+      .string(requiredError('JWT_ACCESS_SECRET is required'))
       .min(1, 'JWT_ACCESS_SECRET cannot be empty'),
     JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
     // Number of reverse-proxy hops to trust for client IPs (rate limiting); 0 = none
@@ -25,14 +26,14 @@ export const envSchema = z
     if (env.NODE_ENV !== 'production') return;
     if (!env.MONGODB_URI) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['MONGODB_URI'],
         message: 'MONGODB_URI must be set explicitly in production',
       });
     }
     if (env.JWT_ACCESS_SECRET.length < 32 || PLACEHOLDER_SECRETS.has(env.JWT_ACCESS_SECRET)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['JWT_ACCESS_SECRET'],
         message: 'JWT_ACCESS_SECRET must be a random value of at least 32 characters in production',
       });
@@ -42,7 +43,9 @@ export const envSchema = z
 const parsedEnv = envSchema.safeParse(process.env);
 
 if (!parsedEnv.success) {
-  console.error('❌ Invalid environment variables configuration:', parsedEnv.error.format());
+  console.error(
+    `❌ Invalid environment variables configuration:\n${z.prettifyError(parsedEnv.error)}`,
+  );
   process.exit(1);
 }
 

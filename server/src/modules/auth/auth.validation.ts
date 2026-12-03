@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requiredError } from '../../shared/utils/validation.util.js';
 
 /**
  * Username regex: alphanumeric, underscores, hyphens (character set only)
@@ -12,11 +13,20 @@ const PASSWORD_COMPLEXITY_REGEX =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
 
 /**
+ * Email normalized (trimmed, lower-cased) before its format is checked
+ */
+const emailSchema = z
+  .string(requiredError('Email is required'))
+  .trim()
+  .toLowerCase()
+  .pipe(z.email('Invalid email address format'));
+
+/**
  * Validation schema for user registration request body
  */
 export const registerSchema = z.object({
   username: z
-    .string({ required_error: 'Username is required' })
+    .string(requiredError('Username is required'))
     .trim()
     .min(3, 'Username must be at least 3 characters long')
     .max(30, 'Username cannot exceed 30 characters')
@@ -24,13 +34,9 @@ export const registerSchema = z.object({
       USERNAME_REGEX,
       'Username can only contain alphanumeric characters, underscores, and hyphens',
     ),
-  email: z
-    .string({ required_error: 'Email is required' })
-    .trim()
-    .toLowerCase()
-    .email('Invalid email address format'),
+  email: emailSchema,
   password: z
-    .string({ required_error: 'Password is required' })
+    .string(requiredError('Password is required'))
     .min(8, 'Password must be at least 8 characters long')
     .regex(
       PASSWORD_COMPLEXITY_REGEX,
@@ -42,13 +48,6 @@ export const registerSchema = z.object({
  * Validation schema for user login request body
  */
 export const loginSchema = z.object({
-  email: z
-    .string({ required_error: 'Email is required' })
-    .trim()
-    .toLowerCase()
-    .email('Invalid email address format'),
-  password: z
-    .string({ required_error: 'Password is required' })
-    .trim()
-    .min(1, 'Password is required'),
+  email: emailSchema,
+  password: z.string(requiredError('Password is required')).trim().min(1, 'Password is required'),
 });
