@@ -12,8 +12,14 @@ export function personName(
   return incident.users[userId]?.username ?? 'a former user';
 }
 
+const FIELD_LABELS: Record<string, string> = { latitude: 'location', longitude: 'location' };
+
 function describe(entry: IncidentHistoryEntry, incident: IncidentDetail, me: string): string {
   const by = personName(incident, entry.actor, me);
+  if (entry.action === 'updated') {
+    const fields = new Set(entry.fields.map((f) => FIELD_LABELS[f] ?? f));
+    return `Updated ${[...fields].join(', ')} by ${by}`;
+  }
   if (entry.action === 'assigned') {
     const to = entry.assignee ? personName(incident, entry.assignee, me) : 'nobody';
     return `Assigned to ${to} by ${by}`;

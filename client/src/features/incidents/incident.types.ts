@@ -55,13 +55,34 @@ export interface Incident {
 }
 
 export interface IncidentHistoryEntry {
-  action: 'assigned' | 'status_changed';
+  action: 'assigned' | 'status_changed' | 'updated';
   actor: string;
   fromStatus: IncidentStatus | null;
   toStatus: IncidentStatus | null;
   assignee: string | null;
+  /** Fields changed by an `updated` entry */
+  fields: string[];
   at: string;
 }
+
+/** Photo metadata; the image is downloaded with the access token (see AttachmentImage) */
+export interface IncidentAttachment {
+  id: string;
+  contentType: 'image/jpeg' | 'image/png' | 'image/webp';
+  size: number;
+  uploadedBy: string;
+  uploadedAt: string;
+}
+
+/** Mirrors MAX_ATTACHMENTS in server/src/modules/incident/incident.constants.ts */
+export const MAX_ATTACHMENTS = 5;
+
+/** Fields accepted by PATCH /api/v1/incidents/:id (who may change which is enforced server-side) */
+export type IncidentChanges = Partial<
+  Pick<Incident, 'title' | 'description' | 'category' | 'severity' | 'latitude' | 'longitude'> & {
+    address: string;
+  }
+>;
 
 export interface IncidentUserSummary {
   id: string;
@@ -71,8 +92,23 @@ export interface IncidentUserSummary {
 
 export interface IncidentDetail extends Incident {
   history: IncidentHistoryEntry[];
+  attachments: IncidentAttachment[];
   /** Public identity of every user the incident references, keyed by ID */
   users: Record<string, IncidentUserSummary>;
+}
+
+/** GET /api/v1/incidents/stats: counts cover every incident */
+export interface IncidentStats {
+  total: number;
+  byStatus: Record<IncidentStatus, number>;
+  bySeverity: Record<IncidentSeverity, number>;
+  byCategory: Record<IncidentCategory, number>;
+  /** Unresolved incidents nobody is assigned to */
+  unassigned: number;
+  /** Reports per calendar day (YYYY-MM-DD in the requested time zone), oldest first */
+  daily: { date: string; reported: number }[];
+  /** Active responders plus anyone holding incidents, busiest first */
+  workload: { id: string; username: string; active: number; resolved: number }[];
 }
 
 /** Query parameters accepted by GET /api/v1/incidents */
@@ -84,4 +120,6 @@ export interface IncidentFilters {
   assignedTo?: string;
   createdBy?: string;
   limit?: number;
+  /** Map viewport "minLng,minLat,maxLng,maxLat" */
+  bbox?: string;
 }

@@ -20,8 +20,9 @@ export function useIncidentRealtime(onAssigned: (incident: Incident) => void): v
     if (!token) return;
 
     const socket = socketClient.connect(token);
-    const refresh = (incident: Incident) => {
+    const refresh = (incident: Pick<Incident, 'id'>) => {
       void queryClient.invalidateQueries({ queryKey: [...INCIDENTS_QUERY_KEY, 'list'] });
+      void queryClient.invalidateQueries({ queryKey: [...INCIDENTS_QUERY_KEY, 'stats'] });
       void queryClient.invalidateQueries({
         queryKey: [...INCIDENTS_QUERY_KEY, 'detail', incident.id],
       });
@@ -41,6 +42,7 @@ export function useIncidentRealtime(onAssigned: (incident: Incident) => void): v
 
     socket.on('incident:created', refresh);
     socket.on('incident:updated', refresh);
+    socket.on('incident:deleted', refresh);
     socket.on('incident:assigned', assigned);
     socket.on('disconnect', onDisconnect);
     socket.on('connect_error', onConnectError);
@@ -48,6 +50,7 @@ export function useIncidentRealtime(onAssigned: (incident: Incident) => void): v
     return () => {
       socket.off('incident:created', refresh);
       socket.off('incident:updated', refresh);
+      socket.off('incident:deleted', refresh);
       socket.off('incident:assigned', assigned);
       socket.off('disconnect', onDisconnect);
       socket.off('connect_error', onConnectError);

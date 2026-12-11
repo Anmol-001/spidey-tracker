@@ -1,8 +1,11 @@
 import type { AuthUser } from '../auth/auth.types';
-import type { Incident, IncidentStatus } from './incident.types';
+import type { Incident, IncidentAttachment, IncidentStatus } from './incident.types';
 
 type Actor = Pick<AuthUser, 'id' | 'role'>;
 type IncidentState = Pick<Incident, 'status' | 'assignedTo'>;
+
+const isAssignee = (incident: IncidentState, user: Actor) =>
+  user.role === 'responder' && incident.assignedTo === user.id;
 
 /**
  * Status changes the user may request, mirroring IncidentService.updateIncidentStatus.
@@ -29,4 +32,24 @@ export function getAvailableStatusActions(incident: IncidentState, user: Actor):
  */
 export function canAssignIncident(incident: IncidentState, user: Actor): boolean {
   return user.role === 'admin' && incident.status !== 'resolved';
+}
+
+/** Mirrors IncidentService.updateIncident: admins, or the reporter while the incident is open */
+export function canEditReport(incident: IncidentState & Pick<Incident, 'createdBy'>, user: Actor) {
+  return user.role === 'admin' || (incident.createdBy === user.id && incident.status === 'open');
+}
+
+/** Severity and category triage: admins and the assigned responder */
+export function canTriage(incident: IncidentState, user: Actor): boolean {
+  return user.role === 'admin' || isAssignee(incident, user);
+}
+
+/** Photos: the reporter, the assigned responder or an admin may add them */
+export function canAddPhotos(incident: IncidentState & Pick<Incident, 'createdBy'>, user: Actor) {
+  return user.role === 'admin' || incident.createdBy === user.id || incident.assignedTo === user.id;
+}
+
+/** A photo can be removed by whoever uploaded it, or an admin */
+export function canRemovePhoto(attachment: Pick<IncidentAttachment, 'uploadedBy'>, user: Actor) {
+  return user.role === 'admin' || attachment.uploadedBy === user.id;
 }

@@ -1,12 +1,26 @@
 import { apiClient, unwrap } from '../../../services/api.client';
 import type { ApiResponse, Paginated } from '../../../types/api.types';
 import type { ReportIncidentValues } from '../incident.schemas';
-import type { Incident, IncidentDetail, IncidentFilters, IncidentStatus } from '../incident.types';
+import type {
+  Incident,
+  IncidentChanges,
+  IncidentDetail,
+  IncidentFilters,
+  IncidentStats,
+  IncidentStatus,
+} from '../incident.types';
 
 const BASE = '/api/v1/incidents';
 
 export async function listIncidents(filters: IncidentFilters): Promise<Paginated<Incident>> {
   const res = await apiClient.get<ApiResponse<Paginated<Incident>>>(BASE, { params: filters });
+  return unwrap(res.data);
+}
+
+export async function getIncidentStats(): Promise<IncidentStats> {
+  // Day buckets follow the viewer's calendar, not the server's
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const res = await apiClient.get<ApiResponse<IncidentStats>>(`${BASE}/stats`, { params: { tz } });
   return unwrap(res.data);
 }
 
@@ -40,4 +54,40 @@ export async function updateIncidentStatus(
     status,
   });
   return unwrap(res.data);
+}
+
+export async function updateIncident(
+  id: string,
+  changes: IncidentChanges,
+): Promise<IncidentDetail> {
+  const res = await apiClient.patch<ApiResponse<IncidentDetail>>(`${BASE}/${id}`, changes);
+  return unwrap(res.data);
+}
+
+export async function deleteIncident(id: string): Promise<void> {
+  await apiClient.delete(`${BASE}/${id}`);
+}
+
+export const attachmentUrl = (incidentId: string, attachmentId: string) =>
+  `${BASE}/${incidentId}/attachments/${attachmentId}`;
+
+/** Uploads one photo as the raw request body */
+export async function uploadAttachment(id: string, photo: Blob): Promise<IncidentDetail> {
+  const res = await apiClient.post<ApiResponse<IncidentDetail>>(
+    `${BASE}/${id}/attachments`,
+    photo,
+    { headers: { 'Content-Type': photo.type }, timeout: 60000 },
+  );
+  return unwrap(res.data);
+}
+
+export async function deleteAttachment(id: string, attachmentId: string): Promise<IncidentDetail> {
+  const res = await apiClient.delete<ApiResponse<IncidentDetail>>(attachmentUrl(id, attachmentId));
+  return unwrap(res.data);
+}
+
+/** Photos need the access token, so they are fetched as blobs rather than linked directly */
+export async function fetchAttachment(url: string): Promise<Blob> {
+  const res = await apiClient.get<Blob>(url, { responseType: 'blob', timeout: 60000 });
+  return res.data;
 }

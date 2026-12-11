@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { ArrowLeft } from 'lucide-react';
 import { Card } from '../components/ui/Card';
@@ -11,6 +11,8 @@ import { useAuth } from '../features/auth/hooks/useAuth';
 import { useIncident } from '../features/incidents/hooks/useIncidents';
 import { IncidentMap } from '../features/incidents/components/IncidentMap';
 import { IncidentActions } from '../features/incidents/components/IncidentActions';
+import { IncidentPhotos } from '../features/incidents/components/IncidentPhotos';
+import type { ReportNavigationState } from '../features/incidents/components/ReportIncidentForm';
 import { IncidentTimeline, personName } from '../features/incidents/components/IncidentTimeline';
 import { SeverityBadge, StatusBadge } from '../features/incidents/components/IncidentBadges';
 import { CATEGORY_LABELS } from '../features/incidents/incident.types';
@@ -37,6 +39,7 @@ export const IncidentDetailPage: React.FC = () => {
 const IncidentDetail: React.FC<{ id: string }> = ({ id }) => {
   const { user } = useAuth();
   const { data: incident, isPending, isError, error } = useIncident(id);
+  const failedPhotos = (useLocation().state as ReportNavigationState | null)?.failedPhotos ?? 0;
 
   if (isPending) return <Spinner label="Loading incident…" />;
   if (isError) {
@@ -85,7 +88,14 @@ const IncidentDetail: React.FC<{ id: string }> = ({ id }) => {
       </Card>
 
       <div className="space-y-6">
+        {failedPhotos > 0 && (
+          <Alert>
+            {failedPhotos === 1 ? '1 photo' : `${failedPhotos} photos`} could not be uploaded. Add
+            them again below.
+          </Alert>
+        )}
         <IncidentActions incident={incident} user={user} />
+        <IncidentPhotos incident={incident} user={user} />
         <section aria-labelledby="history-heading" className="space-y-3">
           <h2 id="history-heading" className="font-heading font-semibold text-white">
             History

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router-dom';
@@ -9,13 +9,34 @@ import { Button } from '../../../components/ui/Button';
 import { Alert } from '../../../components/ui/Alert';
 import { getApiErrorMessage } from '../../../utils/apiError';
 import { reportIncidentSchema, type ReportIncidentValues } from '../incident.schemas';
-import { CATEGORY_LABELS, INCIDENT_CATEGORIES } from '../incident.types';
-import { useCreateIncident } from '../hooks/useIncidents';
+import {
+  CATEGORY_LABELS,
+  INCIDENT_CATEGORIES,
+  MAX_ATTACHMENTS,
+  type IncidentDetail,
+} from '../incident.types';
+import { useCreateIncident, useUpdateIncident } from '../hooks/useIncidents';
+import { uploadAttachment } from '../services/incident.api';
+import { preparePhoto } from '../photo';
 import { IncidentMap, type MapPoint } from './IncidentMap';
 
-export const ReportIncidentForm: React.FC = () => {
+/** Navigation state the detail page reads after a report whose photos did not all upload */
+export interface ReportNavigationState {
+  failedPhotos?: number;
+}
+
+export interface ReportIncidentFormProps {
+  /** Edit this incident instead of reporting a new one (photos are managed on its page) */
+  incident?: IncidentDetail;
+}
+
+export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident }) => {
   const navigate = useNavigate();
   const createIncident = useCreateIncident();
+  const updateIncident = useUpdateIncident(incident?.id ?? '');
+  const mutation = incident ? updateIncident : createIncident;
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
   const {
     register,
     handleSubmit,
@@ -24,7 +45,16 @@ export const ReportIncidentForm: React.FC = () => {
     formState: { errors },
   } = useForm<ReportIncidentValues>({
     resolver: zodResolver(reportIncidentSchema),
-    defaultValues: { address: '' },
+    defaultValues: incident
+      ? {
+          title: incident.title,
+          description: incident.description,
+          category: incident.category,
+          latitude: incident.latitude,
+          longitude: incident.longitude,
+          address: incident.address ?? '',
+        }
+      : { address: '' },
   });
 
   const [latitude, longitude] = watch(['latitude', 'longitude']);
@@ -34,14 +64,34 @@ export const ReportIncidentForm: React.FC = () => {
     setValue('longitude', lng, { shouldValidate: true });
   };
 
-  const onSubmit = (values: ReportIncidentValues) =>
+  const onSubmit = (values: ReportIncidentValues) => {
+    if (incident) {
+      updateIncident.mutate(values, {
+        onSuccess: () => navigate(`/incidents/${incident.id}`, { replace: true }),
+      });
+      return;
+    }
     createIncident.mutate(values, {
-      onSuccess: (incident) => navigate(`/incidents/${incident.id}`, { replace: true }),
+      onSuccess: async (created) => {
+        // The report exists now; a failed photo is reported on its page, never resubmitted
+        setUploading(true);
+        let failedPhotos = 0;
+        for (const photo of photos) {
+          try {
+            await uploadAttachment(created.id, await preparePhoto(photo));
+          } catch {
+            failedPhotos += 1;
+          }
+        }
+        const state: ReportNavigationState = { failedPhotos };
+        navigate(`/incidents/${created.id}`, { replace: true, state });
+      },
     });
+  };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-      {createIncident.isError && <Alert>{getApiErrorMessage(createIncident.error)}</Alert>}
+      {mutation.isError && <Alert>{getApiErrorMessage(mutation.error)}</Alert>}
       <Input label="Title" error={errors.title?.message} {...register('title')} />
       <Textarea
         label="What happened?"
@@ -51,7 +101,7 @@ export const ReportIncidentForm: React.FC = () => {
       />
       <Select
         label="Category"
-        defaultValue=""
+        defaultValue={incident?.category ?? ''}
         error={errors.category?.message}
         {...register('category')}
       >
@@ -92,8 +142,29 @@ export const ReportIncidentForm: React.FC = () => {
         />
       </fieldset>
 
-      <Button type="submit" className="w-full" isLoading={createIncident.isPending}>
-        Submit report
+      {!incident && (
+        <div className="space-y-1.5">
+          <label htmlFor="report-photos" className="text-xs font-medium text-slate-300">
+            Photos (optional, up to {MAX_ATTACHMENTS})
+          </label>
+          <input
+            id="report-photos"
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={(e) => setPhotos(Array.from(e.target.files ?? []).slice(0, MAX_ATTACHMENTS))}
+            className="block w-full text-xs text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-dark-800 file:px-3 file:py-1.5 file:text-slate-200"
+          />
+          {photos.length > 0 && (
+            <p className="text-xs text-slate-500">
+              {photos.length} selected. Location data is removed from photos before upload.
+            </p>
+          )}
+        </div>
+      )}
+
+      <Button type="submit" className="w-full" isLoading={mutation.isPending || uploading}>
+        {uploading ? 'Uploading photos…' : incident ? 'Save changes' : 'Submit report'}
       </Button>
     </form>
   );

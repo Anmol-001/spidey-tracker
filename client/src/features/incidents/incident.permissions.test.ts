@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { canAssignIncident, getAvailableStatusActions } from './incident.permissions';
+import {
+  canAddPhotos,
+  canAssignIncident,
+  canEditReport,
+  canRemovePhoto,
+  canTriage,
+  getAvailableStatusActions,
+} from './incident.permissions';
 
 const admin = { id: 'a1', role: 'admin' as const };
 const responder = { id: 'r1', role: 'responder' as const };
@@ -38,5 +45,43 @@ describe('canAssignIncident', () => {
     expect(canAssignIncident({ status: 'open', assignedTo: null }, admin)).toBe(true);
     expect(canAssignIncident({ status: 'resolved', assignedTo: 'r1' }, admin)).toBe(false);
     expect(canAssignIncident({ status: 'open', assignedTo: null }, responder)).toBe(false);
+  });
+});
+
+describe('canEditReport', () => {
+  it('lets the reporter edit while open, and admins always', () => {
+    const open = { status: 'open' as const, assignedTo: null, createdBy: 'c1' };
+    const started = { ...open, status: 'in_progress' as const };
+    expect(canEditReport(open, citizen)).toBe(true);
+    expect(canEditReport(started, citizen)).toBe(false);
+    expect(canEditReport(started, admin)).toBe(true);
+    expect(canEditReport(open, responder)).toBe(false);
+  });
+});
+
+describe('canTriage', () => {
+  it('allows admins and the assigned responder only', () => {
+    const incident = { status: 'open' as const, assignedTo: 'r1' };
+    expect(canTriage(incident, admin)).toBe(true);
+    expect(canTriage(incident, responder)).toBe(true);
+    expect(canTriage(incident, otherResponder)).toBe(false);
+    expect(canTriage(incident, citizen)).toBe(false);
+  });
+});
+
+describe('photo permissions', () => {
+  const incident = { status: 'open' as const, assignedTo: 'r1', createdBy: 'c1' };
+
+  it('lets the reporter, the assignee and admins add photos', () => {
+    expect(canAddPhotos(incident, citizen)).toBe(true);
+    expect(canAddPhotos(incident, responder)).toBe(true);
+    expect(canAddPhotos(incident, admin)).toBe(true);
+    expect(canAddPhotos(incident, otherResponder)).toBe(false);
+  });
+
+  it('lets the uploader or an admin remove a photo', () => {
+    expect(canRemovePhoto({ uploadedBy: 'c1' }, citizen)).toBe(true);
+    expect(canRemovePhoto({ uploadedBy: 'c1' }, admin)).toBe(true);
+    expect(canRemovePhoto({ uploadedBy: 'c1' }, responder)).toBe(false);
   });
 });

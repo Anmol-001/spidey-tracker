@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Shield, Radio, LogIn, LogOut, Siren, User, Users } from 'lucide-react';
+import { LayoutDashboard, Shield, Radio, LogIn, LogOut, Siren, User, Users } from 'lucide-react';
 import { Badge } from './ui/Badge';
 import { useHealthStatus } from '../features/health/hooks/useHealthStatus';
 import { StatusIndicator } from './ui/StatusIndicator';
@@ -68,6 +68,15 @@ export const Navbar: React.FC = () => {
                   <Siren className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-spider-400" aria-hidden="true" />
                   <span className={NAV_LABEL}>Incidents</span>
                 </Link>
+                {user.role !== 'citizen' && (
+                  <Link to="/dashboard" className={NAV_LINK}>
+                    <LayoutDashboard
+                      className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-spider-400"
+                      aria-hidden="true"
+                    />
+                    <span className={NAV_LABEL}>Dashboard</span>
+                  </Link>
+                )}
                 {user.role === 'admin' && (
                   <Link to="/admin/users" className={NAV_LINK}>
                     <Users

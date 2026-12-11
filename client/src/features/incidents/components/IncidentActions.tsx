@@ -1,14 +1,29 @@
 import React, { useState } from 'react';
-import { Button } from '../../../components/ui/Button';
+import { Link, useNavigate } from 'react-router-dom';
+import { Button, buttonClass } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Select';
 import { Alert } from '../../../components/ui/Alert';
 import { getApiErrorMessage } from '../../../utils/apiError';
 import type { AuthUser } from '../../auth/auth.types';
-import { canAssignIncident, getAvailableStatusActions } from '../incident.permissions';
-import type { IncidentDetail, IncidentStatus } from '../incident.types';
+import {
+  canAssignIncident,
+  canEditReport,
+  canTriage,
+  getAvailableStatusActions,
+} from '../incident.permissions';
+import {
+  CATEGORY_LABELS,
+  INCIDENT_CATEGORIES,
+  INCIDENT_SEVERITIES,
+  SEVERITY_LABELS,
+  type IncidentDetail,
+  type IncidentStatus,
+} from '../incident.types';
 import {
   useActiveResponders,
   useAssignIncident,
+  useDeleteIncident,
+  useUpdateIncident,
   useUpdateIncidentStatus,
 } from '../hooks/useIncidents';
 
@@ -24,20 +39,32 @@ export interface IncidentActionsProps {
 }
 
 /**
- * Lifecycle controls for admins and the assigned responder; renders nothing for others.
+ * Lifecycle, triage, edit and moderation controls; renders nothing for users with no actions.
  */
 export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user }) => {
+  const navigate = useNavigate();
   const statusActions = getAvailableStatusActions(incident, user);
   const canAssign = canAssignIncident(incident, user);
+  const triage = canTriage(incident, user);
+  const canEdit = canEditReport(incident, user);
+  const isAdmin = user.role === 'admin';
 
   const updateStatus = useUpdateIncidentStatus(incident.id);
   const assign = useAssignIncident(incident.id);
+  const update = useUpdateIncident(incident.id);
+  const remove = useDeleteIncident(incident.id);
   const responders = useActiveResponders(canAssign);
   const [responderId, setResponderId] = useState('');
 
-  if (statusActions.length === 0 && !canAssign) return null;
+  if (statusActions.length === 0 && !canAssign && !triage && !canEdit && !isAdmin) return null;
 
-  const error = updateStatus.error ?? assign.error;
+  const error = updateStatus.error ?? assign.error ?? update.error ?? remove.error;
+  const resetErrors = () => {
+    updateStatus.reset();
+    assign.reset();
+    update.reset();
+    remove.reset();
+  };
   const waitingForAssignee = incident.status === 'open' && !incident.assignedTo;
 
   return (
@@ -56,7 +83,7 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
               variant={status === 'open' ? 'secondary' : 'primary'}
               isLoading={updateStatus.isPending}
               onClick={() => {
-                assign.reset();
+                resetErrors();
                 updateStatus.mutate(status);
               }}
             >
@@ -71,7 +98,7 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
           className="flex flex-col sm:flex-row gap-2 sm:items-end"
           onSubmit={(e) => {
             e.preventDefault();
-            updateStatus.reset();
+            resetErrors();
             assign.mutate(responderId, { onSuccess: () => setResponderId('') });
           }}
         >
@@ -103,8 +130,69 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
       {canAssign && responders.data?.length === 0 && (
         <Alert variant="info">No active responders yet. Grant the role from user management.</Alert>
       )}
-      {waitingForAssignee && statusActions.length === 0 && (
+      {waitingForAssignee && statusActions.length === 0 && canAssign && (
         <p className="text-xs text-slate-500">Assign a responder before work can start.</p>
+      )}
+
+      {triage && (
+        <div className="grid grid-cols-2 gap-2">
+          <Select
+            label="Severity"
+            value={incident.severity}
+            disabled={update.isPending}
+            onChange={(e) => {
+              resetErrors();
+              update.mutate({ severity: e.target.value as IncidentDetail['severity'] });
+            }}
+          >
+            {INCIDENT_SEVERITIES.map((s) => (
+              <option key={s} value={s}>
+                {SEVERITY_LABELS[s]}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Category"
+            value={incident.category}
+            disabled={update.isPending}
+            onChange={(e) => {
+              resetErrors();
+              update.mutate({ category: e.target.value as IncidentDetail['category'] });
+            }}
+          >
+            {INCIDENT_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {CATEGORY_LABELS[c]}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
+
+      {(canEdit || isAdmin) && (
+        <div className="flex flex-wrap gap-2">
+          {canEdit && (
+            <Link to={`/incidents/${incident.id}/edit`} className={buttonClass('secondary', 'sm')}>
+              Edit report
+            </Link>
+          )}
+          {isAdmin && (
+            <Button
+              size="sm"
+              variant="danger"
+              isLoading={remove.isPending}
+              onClick={() => {
+                if (!window.confirm('Delete this incident and its photos permanently?')) return;
+                resetErrors();
+                remove.mutate(undefined, {
+                  onSuccess: () => navigate('/incidents', { replace: true }),
+                });
+              }}
+            >
+              Delete incident
+            </Button>
+          )}
+        </div>
       )}
     </section>
   );

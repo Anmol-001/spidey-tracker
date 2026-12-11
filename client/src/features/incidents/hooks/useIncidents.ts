@@ -3,11 +3,21 @@ import { listActiveResponders } from '../../users/services/user.api';
 import {
   assignIncident,
   createIncident,
+  deleteAttachment,
+  deleteIncident,
   getIncident,
+  getIncidentStats,
   listIncidents,
+  updateIncident,
   updateIncidentStatus,
+  uploadAttachment,
 } from '../services/incident.api';
-import type { IncidentDetail, IncidentFilters, IncidentStatus } from '../incident.types';
+import type {
+  IncidentChanges,
+  IncidentDetail,
+  IncidentFilters,
+  IncidentStatus,
+} from '../incident.types';
 
 export const INCIDENTS_QUERY_KEY = ['incidents'] as const;
 const detailKey = (id: string) => [...INCIDENTS_QUERY_KEY, 'detail', id] as const;
@@ -17,6 +27,14 @@ export function useIncidents(filters: IncidentFilters) {
     queryKey: [...INCIDENTS_QUERY_KEY, 'list', filters],
     queryFn: () => listIncidents(filters),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Kept fresh by useIncidentRealtime */
+export function useIncidentStats() {
+  return useQuery({
+    queryKey: [...INCIDENTS_QUERY_KEY, 'stats'],
+    queryFn: getIncidentStats,
   });
 }
 
@@ -44,6 +62,31 @@ function useIncidentMutation<V>(mutationFn: (vars: V) => Promise<IncidentDetail>
     onSuccess: (incident) => {
       queryClient.setQueryData(detailKey(incident.id), incident);
       void queryClient.invalidateQueries({ queryKey: [...INCIDENTS_QUERY_KEY, 'list'] });
+      void queryClient.invalidateQueries({ queryKey: [...INCIDENTS_QUERY_KEY, 'stats'] });
+    },
+  });
+}
+
+export function useUpdateIncident(id: string) {
+  return useIncidentMutation((changes: IncidentChanges) => updateIncident(id, changes));
+}
+
+export function useUploadAttachment(id: string) {
+  return useIncidentMutation((photo: Blob) => uploadAttachment(id, photo));
+}
+
+export function useDeleteAttachment(id: string) {
+  return useIncidentMutation((attachmentId: string) => deleteAttachment(id, attachmentId));
+}
+
+export function useDeleteIncident(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => deleteIncident(id),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: detailKey(id) });
+      void queryClient.invalidateQueries({ queryKey: [...INCIDENTS_QUERY_KEY, 'list'] });
+      void queryClient.invalidateQueries({ queryKey: [...INCIDENTS_QUERY_KEY, 'stats'] });
     },
   });
 }

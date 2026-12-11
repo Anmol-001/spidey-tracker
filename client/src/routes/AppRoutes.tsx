@@ -58,6 +58,23 @@ export const router = createBrowserRouter([
                 Component: m.IncidentDetailPage,
               })),
           },
+          {
+            path: 'incidents/:id/edit',
+            lazy: () =>
+              import('../pages/EditIncidentPage').then((m) => ({
+                Component: m.EditIncidentPage,
+              })),
+          },
+        ],
+      },
+      {
+        element: <RequireAuth roles={['responder', 'admin']} />,
+        children: [
+          {
+            path: 'dashboard',
+            lazy: () =>
+              import('../pages/DashboardPage').then((m) => ({ Component: m.DashboardPage })),
+          },
         ],
       },
       {
