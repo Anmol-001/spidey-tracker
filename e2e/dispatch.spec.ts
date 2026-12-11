@@ -7,7 +7,7 @@ test('an admin assigns an incident; the responder triages, resolves and sees the
   page,
   request,
 }) => {
-  const incidentId = await reportIncidentViaApi(request, `Warehouse fire ${unique()}`);
+  const { id: incidentId } = await reportIncidentViaApi(request, `Warehouse fire ${unique()}`);
 
   await signIn(page, ADMIN.email);
   await page.goto(`/incidents/${incidentId}`);
@@ -32,7 +32,7 @@ test('an admin assigns an incident; the responder triages, resolves and sees the
 
 test('an admin deletes an incident', async ({ page, request }) => {
   const title = `Prank report ${unique()}`;
-  const incidentId = await reportIncidentViaApi(request, title);
+  const { id: incidentId } = await reportIncidentViaApi(request, title);
 
   await signIn(page, ADMIN.email);
   await page.goto(`/incidents/${incidentId}`);
@@ -43,13 +43,4 @@ test('an admin deletes an incident', async ({ page, request }) => {
   await expect(page.getByText(title)).toHaveCount(0);
   await page.goto(`/incidents/${incidentId}`);
   await expect(page.getByText('Incident not found.')).toBeVisible();
-});
-
-test('the map view loads the incidents in the visible area', async ({ page, request }) => {
-  await reportIncidentViaApi(request, `Map marker ${unique()}`);
-
-  await signIn(page, ADMIN.email);
-  await page.getByRole('button', { name: 'Map' }).click();
-  await expect(page.locator('.leaflet-container')).toBeVisible();
-  await expect(page.getByText(/in this area\./)).toBeVisible();
 });

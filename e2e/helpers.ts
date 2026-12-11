@@ -28,11 +28,22 @@ export async function signOut(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/login$/);
 }
 
-/** Arrange step: a fresh citizen reports an incident through the API; returns its ID */
+/** Signs in through the API; returns the Authorization header */
+export async function apiAuth(
+  request: APIRequestContext,
+  email: string,
+): Promise<{ Authorization: string }> {
+  const res = await request.post('/api/v1/auth/login', { data: { email, password: PASSWORD } });
+  expect(res.ok()).toBe(true);
+  return { Authorization: `Bearer ${(await res.json()).data.accessToken}` };
+}
+
+/** Arrange step: a fresh citizen reports an incident through the API */
 export async function reportIncidentViaApi(
   request: APIRequestContext,
   title: string,
-): Promise<string> {
+  at = { latitude: 40.7128, longitude: -74.006 },
+): Promise<{ id: string; email: string }> {
   const id = unique();
   const citizen = { username: `citizen_${id}`, email: `citizen_${id}@e2e.test` };
   expect(
@@ -41,21 +52,10 @@ export async function reportIncidentViaApi(
     ).status(),
   ).toBe(201);
 
-  const login = await request.post('/api/v1/auth/login', {
-    data: { email: citizen.email, password: PASSWORD },
-  });
-  const token: string = (await login.json()).data.accessToken;
-
   const res = await request.post('/api/v1/incidents', {
-    headers: { Authorization: `Bearer ${token}` },
-    data: {
-      title,
-      description: 'Reported by the end-to-end suite.',
-      category: 'fire',
-      latitude: 40.7128,
-      longitude: -74.006,
-    },
+    headers: await apiAuth(request, citizen.email),
+    data: { title, description: 'Reported by the end-to-end suite.', category: 'fire', ...at },
   });
   expect(res.status()).toBe(201);
-  return (await res.json()).data.id;
+  return { id: (await res.json()).data.id, email: citizen.email };
 }

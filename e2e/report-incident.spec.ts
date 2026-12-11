@@ -1,7 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { PASSWORD, PNG, unique } from './helpers';
 
-test.use({ extraHTTPHeaders: { 'X-Forwarded-For': '10.0.0.1' } });
+test.use({
+  extraHTTPHeaders: { 'X-Forwarded-For': '10.0.0.1' },
+  geolocation: { latitude: 40.7484, longitude: -73.9857 },
+  permissions: ['geolocation'],
+});
 
 test('a citizen registers, reports an incident with a photo and edits the report', async ({
   page,
@@ -20,8 +24,9 @@ test('a citizen registers, reports an incident with a photo and edits the report
   await page.getByLabel('Title', { exact: true }).fill(title);
   await page.getByLabel('What happened?').fill('Spotted swinging between the towers by the park.');
   await page.getByLabel('Category', { exact: true }).selectOption('other');
-  await page.getByLabel('Latitude', { exact: true }).fill('40.7484');
-  await page.getByLabel('Longitude', { exact: true }).fill('-73.9857');
+  await page.getByRole('button', { name: 'Use my location' }).click();
+  await expect(page.getByLabel('Latitude', { exact: true })).toHaveValue('40.7484');
+  await expect(page.getByLabel('Longitude', { exact: true })).toHaveValue('-73.9857');
   await page
     .getByLabel(/^Photos/)
     .setInputFiles({ name: 'sighting.png', mimeType: 'image/png', buffer: PNG });
