@@ -693,6 +693,65 @@
           "response": []
         },
         {
+          "name": "GET /incidents/clusters",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Map clusters returned\", function () {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.expect(data.clusters).to.be.an(\"array\");",
+                  "    pm.expect(data.total).to.be.a(\"number\");",
+                  "    data.clusters.forEach(function (c) {",
+                  "        pm.expect(c.count).to.be.at.least(1);",
+                  "        pm.expect(c.incident === null).to.equal(c.count > 1);",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/clusters?zoom=12&bbox=-74.3,40.5,-73.7,40.9",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "incidents", "clusters"],
+              "query": [
+                {
+                  "key": "zoom",
+                  "value": "12",
+                  "description": "Map zoom level (integer 0-22). From 17, every incident is its own cluster."
+                },
+                {
+                  "key": "bbox",
+                  "value": "-74.3,40.5,-73.7,40.9",
+                  "description": "Visible area minLng,minLat,maxLng,maxLat (optional)"
+                }
+              ]
+            },
+            "description": "Map clusters for the matching incidents: incidents in the same grid cell (about 64 px at this zoom) share a cluster, with their count and average position. A cluster of one carries the incident's id, title and status. Accepts the list filters (status, severity, category, assignedTo, createdBy, bbox, lat + lng + radiusKm); returns at most 500 clusters, largest first, and the total."
+          },
+          "response": []
+        },
+        {
           "name": "GET /incidents/:id",
           "event": [
             {

@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.3.0] - 2026-12-11 (Sprint 6.3 Map Clustering, Radar Scan & Reporter Notifications)
+
+### Added
+
+- `GET /api/v1/incidents/clusters?zoom=` groups the matching incidents into map clusters:
+  - Incidents share a cluster when they fall in the same grid cell, about 64 px wide at that zoom. From zoom 17, every incident is its own cluster.
+  - It takes the same filters as the incident list, including `bbox` and `lat` + `lng` + `radiusKm`.
+  - It returns at most 500 clusters, largest first, plus the total number of matching incidents.
+- `incident:progress` socket event, sent to the reporter when someone else assigns their incident or changes its status. The client shows "A responder was assigned to your report", "Work started on your report", "Your report was resolved" or "Your report was reopened".
+- Client map view shows clusters as numbered bubbles. Clicking one, or pressing Enter on it, zooms in. A single incident keeps its status-colored marker and popup.
+- Radar scan on the map: "Scan near me" uses the browser's location and draws a 1, 5 or 25 km circle. The map and its count then cover only incidents inside that circle.
+- "Use my location" on the report form fills in the latitude and longitude.
+- Tests:
+  - Server: `incident/clusters.test.ts` (4 tests) and 2 socket tests for `incident:progress`.
+  - Client: 2 `locateUser` tests in `geo.test.ts`.
+  - Playwright: new `map.spec.ts` and `notifications.spec.ts`. `report-incident.spec.ts` now uses "Use my location".
+- Postman request `GET /incidents/clusters`.
+
+### Changed
+
+- The incidents map loads clusters instead of at most 100 incidents, so it shows every incident in view at any zoom.
+
 ## [6.2.0] - 2026-12-11 (Sprint 6.2 E2E Tests & Release Packaging)
 
 ### Added

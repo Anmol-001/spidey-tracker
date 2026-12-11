@@ -83,6 +83,8 @@ Detailed project documentation is available inside the **docs/** directory.
 - Incident editing (`PATCH /api/v1/incidents/:id`): reporters edit open reports, the assigned responder triages severity and category, admins change anything; every edit is recorded in the history
 - Admin moderation (`DELETE /api/v1/incidents/:id`)
 - Geospatial queries: incidents in a map bounding box (`bbox`) or within a radius of a point (`lat`, `lng`, `radiusKm`) on a `2dsphere` index
+- Map clusters (`GET /api/v1/incidents/clusters?zoom=`): groups the incidents in view for any zoom level
+- Reporter notifications: `incident:progress` tells reporters live when their incident is assigned, started, resolved or reopened
 - Photo attachments: up to 5 JPEG / PNG / WebP photos per incident (5MB each), stored on local disk or a Docker volume
 - Protected incident reporting for authenticated users
 - Strict Zod request validation for incident creation and query parameters
@@ -127,11 +129,13 @@ Detailed project documentation is available inside the **docs/** directory.
 - Incident detail with map, history timeline, and role-aware actions (assign, start, resolve, reopen)
 - Incident map overview and "Reported by me" / "Assigned to me" views
 - Admin console for roles and account activation (`/admin/users`)
-- Real-time updates over Socket.IO (live lists and detail pages, assignment notices)
+- Real-time updates over Socket.IO (live lists and detail pages, assignment notices, progress notices for reporters)
 - Live dashboard for responders and admins (`/dashboard`): status counts, reports per day, severity / category breakdowns, responder workload
 - Report editing (`/incidents/:id/edit`), severity / category triage and admin delete on the incident page
 - Photos on the report form and the incident page
-- Map view that loads the incidents in the visible area as you pan and zoom
+- Map view that clusters the incidents in the visible area as you pan and zoom
+- Radar scan on the map ("Scan near me": your location, with a 1, 5 or 25 km radius)
+- "Use my location" on the report form
 
 ---
 
@@ -510,6 +514,7 @@ Returns `200 OK`
 | PATCH  | `/api/v1/incidents/:id/assign`                    | Admin                                                     |
 | PATCH  | `/api/v1/incidents/:id/status`                    | Assigned responder, admin                                 |
 | GET    | `/api/v1/incidents/stats`                         | Responder, admin                                          |
+| GET    | `/api/v1/incidents/clusters`                      | Any signed-in user (map clusters for a zoom level)        |
 | POST   | `/api/v1/incidents/:id/attachments`               | Reporter, assigned responder, admin (raw image body)      |
 | GET    | `/api/v1/incidents/:id/attachments/:attachmentId` | Any signed-in user                                        |
 | DELETE | `/api/v1/incidents/:id/attachments/:attachmentId` | Uploader, admin                                           |
@@ -610,6 +615,7 @@ Every sprint undergoes:
 - Sprint 6.0 – Incident Editing, Moderation & Geospatial Queries
 - Sprint 6.1 – Photo Attachments
 - Sprint 6.2 – E2E Tests & Release Packaging
+- Sprint 6.3 – Map Clustering, Radar Scan & Reporter Notifications
 
 ## 📅 Planned
 

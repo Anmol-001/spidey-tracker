@@ -469,7 +469,7 @@ The script sets `role: admin` and `isActive: true`, and exits non-zero if the da
   - `status` (optional): Filter by incident status (`open`, `in_progress`, `resolved`).
   - `assignedTo` (optional): Filter by assigned responder's user ID (24-hex ObjectId). Responders use their own ID to list their workload.
   - `createdBy` (optional): Filter by reporter's user ID (24-hex ObjectId), e.g. a citizen's own reports.
-  - `bbox` (optional): Map viewport `minLng,minLat,maxLng,maxLat` (e.g. `-74.1,40.6,-73.9,40.8`). `minLng > maxLng` means the box crosses the antimeridian. The web client's map view sends the visible area.
+  - `bbox` (optional): Map viewport `minLng,minLat,maxLng,maxLat` (e.g. `-74.1,40.6,-73.9,40.8`). `minLng > maxLng` means the box crosses the antimeridian. The web client's map view sends the visible area to the clusters endpoint (6.10).
   - `lat`, `lng`, `radiusKm` (optional, all three together): incidents within `radiusKm` (0 < r ≤ 20000) of the point, measured on the sphere (`$geoWithin` / `$centerSphere` on the `2dsphere`-indexed `location`).
   - _Note_: Filters combine using logical `AND`. Unknown query parameters are strictly rejected.
 - **Sorting**: Newest first by `createdAt: -1`, with `_id: -1` as deterministic tie-breaker.
@@ -813,6 +813,44 @@ Up to **5** photos per incident, **5 MB** each, JPEG, PNG or WebP. Files are sto
 - **Errors**: `400` malformed IDs; `401`; `403` (not allowed to add / remove); `404` incident or photo not found; `409 CONFLICT` `An incident can have at most 5 photos`; `413 PAYLOAD_TOO_LARGE` over 5 MB; `415 UNSUPPORTED_MEDIA_TYPE` when the body is not a JPEG, PNG or WebP image.
 - Upload and removal emit `incident:updated`.
 
+### 6.10 Map Clusters
+
+- **Method**: `GET`
+- **Route**: `/api/v1/incidents/clusters`
+- **Purpose**: Groups the matching incidents into map clusters, so a map can show every incident in view at any zoom without loading each one. Incidents in the same grid cell share a cluster. A cell is about 64 px wide on screen at the given zoom (Web Mercator, 256 px tiles).
+- **Authentication**: Required (any role).
+- **Query Parameters** (strict):
+  - `zoom` (required): map zoom level, an integer from 0 to 22. From zoom **17** (street level) every incident is its own cluster.
+  - `status`, `severity`, `category`, `assignedTo`, `createdBy`, `bbox`, and `lat` + `lng` + `radiusKm`: as in 6.2. The web client sends its visible area as `bbox`. During a radar scan it also sends the user's position with a 1, 5 or 25 km radius.
+- **Success Response `200 OK`** (message `Incident clusters retrieved successfully`):
+
+```json
+{
+  "clusters": [
+    { "latitude": 40.71281, "longitude": -74.00597, "count": 3, "incident": null },
+    {
+      "latitude": 40.6782,
+      "longitude": -73.9442,
+      "count": 1,
+      "incident": { "id": "66b1a2c3d4e5f6a7b8c9d0e2", "title": "Car fire", "status": "open" }
+    }
+  ],
+  "total": 4
+}
+```
+
+- **Fields**:
+  - `latitude` / `longitude`: the average position of the incidents in the cluster.
+  - `incident`: the incident's `id`, `title` and `status` when `count` is 1; otherwise `null`. Zooming in splits the cluster.
+  - `clusters`: largest first, at most **500**. `total` counts every matching incident, including any in clusters past the cap.
+- **Error Responses**:
+  - `400 VALIDATION_ERROR` for any of these:
+    - `zoom` is missing or invalid.
+    - A filter is invalid.
+    - `lat`, `lng` and `radiusKm` are not all given together.
+    - The query has unknown parameters (`page` and `limit` included).
+  - `401 UNAUTHORIZED`: the token is missing or invalid.
+
 ---
 
 ## 7. Role-Based Access Control (RBAC)
@@ -890,11 +928,14 @@ Global request body parsing limit is strictly capped at **1MB** (`1mb`) for JSON
 - **Authentication**: pass the access token in the handshake — `io(url, { auth: { token } })`. Missing, invalid or expired tokens and inactive users are rejected with `connect_error` `Unauthorized`.
 - **Lifetime**: the server disconnects a socket when its access token expires, and immediately when an admin deactivates the user (`PATCH /users/:id` with `isActive: false`). The web client then renews its access token through `POST /auth/refresh` and reconnects; a rejected renewal (e.g. deactivated account) signs it out.
 
-| Event               | Audience                    | Payload                           | Emitted after                            |
-| :------------------ | :-------------------------- | :-------------------------------- | :--------------------------------------- |
-| `incident:created`  | All authenticated sockets   | Incident summary (6.2 item shape) | `POST /incidents`                        |
-| `incident:updated`  | All authenticated sockets   | Incident summary                  | Assign, status, edit, photo add / remove |
-| `incident:deleted`  | All authenticated sockets   | `{ "id": "<incidentId>" }`        | `DELETE /incidents/:id`                  |
-| `incident:assigned` | The assigned responder only | Incident summary                  | `PATCH /incidents/:id/assign`            |
+| Event               | Audience                    | Payload                                                       | Emitted after                            |
+| :------------------ | :-------------------------- | :------------------------------------------------------------ | :--------------------------------------- |
+| `incident:created`  | All authenticated sockets   | Incident summary (6.2 item shape)                             | `POST /incidents`                        |
+| `incident:updated`  | All authenticated sockets   | Incident summary                                              | Assign, status, edit, photo add / remove |
+| `incident:deleted`  | All authenticated sockets   | `{ "id": "<incidentId>" }`                                    | `DELETE /incidents/:id`                  |
+| `incident:assigned` | The assigned responder only | Incident summary                                              | `PATCH /incidents/:id/assign`            |
+| `incident:progress` | The reporter only           | `{ "action": "assigned" \| "status_changed", "incident": … }` | Assign, status change                    |
 
 Payloads never include `history`, `attachments` or `users`; clients refetch the detail endpoint when they need them. Events are emitted only after the database write succeeds.
+
+`incident:progress` tells the reporter that their incident was assigned or changed status. `incident` is the summary, and its `status` says whether work started, the incident was resolved or it was reopened. It is not sent for the reporter's own changes, nor for an assignment to the reporter (that user gets `incident:assigned` instead). The web client shows it as a notice, for example "Work started on your report".

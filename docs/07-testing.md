@@ -59,9 +59,10 @@ server/
 │       │   ├── stats.test.ts       # GET /api/v1/incidents/stats aggregation, time zones, RBAC
 │       │   ├── update.test.ts      # PATCH / DELETE /api/v1/incidents/:id field permissions, moderation
 │       │   ├── geo.test.ts         # Bounding-box and radius filters, antimeridian
+│       │   ├── clusters.test.ts    # GET /api/v1/incidents/clusters grouping by zoom, filters, 400s
 │       │   └── attachments.test.ts # Photo upload, serving, limits, removal, file cleanup
 │       ├── realtime/
-│       │   └── socket.test.ts      # Socket.IO auth, events, deactivation and token-expiry cut-off
+│       │   └── socket.test.ts      # Socket.IO auth, events, reporter notices, deactivation, token expiry
 │       ├── production/
 │       │   └── production.test.ts  # Readiness probe, production config, built-client serving
 │       └── security/
@@ -70,7 +71,7 @@ server/
 └── vitest.config.ts                # Server Vitest configuration
 
 client/src/
-├── features/incidents/geo.test.ts                   # Map viewport → bbox query, longitude wrapping
+├── features/incidents/geo.test.ts                   # Map viewport → bbox query, longitude wrapping, browser location
 ├── features/incidents/incident.permissions.test.ts  # Which lifecycle, edit, triage and photo actions each role sees
 ├── features/incidents/incident.schemas.test.ts      # Report form validation
 └── services/api.client.test.ts                      # Token renewal: shared refresh, retry, sign-out
@@ -79,8 +80,10 @@ e2e/                          # Playwright (config: playwright.config.ts at the 
 ├── start-server.mjs          # Built server on an in-memory MongoDB, seeded admin + responder
 ├── accounts.json             # Seeded account names and the shared test password
 ├── helpers.ts                # Sign-in / sign-out, API shortcuts, test image
-├── report-incident.spec.ts   # Citizen: register, report with a photo, edit the report
-└── dispatch.spec.ts          # Admin & responder: assign, triage, resolve, dashboard, delete, map area
+├── report-incident.spec.ts   # Citizen: register, report from their location with a photo, edit
+├── dispatch.spec.ts          # Admin & responder: assign, triage, resolve, dashboard, delete
+├── map.spec.ts               # Map clusters and the radar scan (emulated browser location)
+└── notifications.spec.ts     # The reporter's live notices: assigned, work started
 ```
 
 ---
@@ -146,6 +149,33 @@ The test infrastructure is fully headless and deterministic:
 ---
 
 ## 3. Sprint Verification Logs
+
+### 3.0i Sprint 6.3 — Map Clustering, Radar Scan & Reporter Notifications Verification
+
+**Automated (server):**
+
+- `incident/clusters.test.ts` (4 tests):
+  - At zoom 12, three reports about 50 m apart form one cluster. The cluster has no incident summary and sits at their average position. A report 6 km away is its own cluster, with its summary.
+  - Without `bbox`, the whole world is covered. From zoom 17, every incident is its own cluster.
+  - Status filters and the radius search apply.
+  - Anonymous calls get 401. These get 400: no `zoom`, `zoom` 23, a fractional zoom, a partial radius, and `page`.
+- `realtime/socket.test.ts` (+2 tests):
+  - The reporter gets `incident:progress` on assignment (`assigned`) and when work starts (`status_changed`, summary payload). The responder does not get it.
+  - There is no `incident:progress` for the reporter's own assignment. A responder assigned to their own report gets only `incident:assigned`.
+
+**Automated (client):** `geo.test.ts` (+2 tests) covers `locateUser`. Positions are rounded to 6 decimals. A denied permission and a browser without geolocation give readable errors.
+
+**E2E (Playwright, production build) — 5/5:**
+
+- `map.spec.ts`:
+  - The map shows a cluster bubble.
+  - "Scan near me" with an emulated location shows the bubble of two reports from the same spot, with the caption "2 matching incidents in this area within 5 km of you."
+  - A 25 km radius takes in the report 11 km away.
+  - "Stop scan" clears the radius.
+- `notifications.spec.ts`: the signed-in reporter sees "A responder was assigned to your report:", then "Work started on your report:". The link in the notice opens the incident.
+- `report-incident.spec.ts` fills in the coordinates with "Use my location".
+
+At the end of Sprint 6.3: server 139/139, client 20/20, E2E 5/5. A screenshot of the scan confirmed the bubble, the dashed 5 km circle and the caption. OpenStreetMap tiles do not load in the headless test browser (403), as before this sprint.
 
 ### 3.0h Sprints 6.0–6.2 — Editing, Geospatial, Photos & E2E Verification
 

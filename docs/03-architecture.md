@@ -186,6 +186,14 @@ After creation (`IncidentService.updateIncident`, `PATCH /incidents/:id`):
 
 `latitude` / `longitude` stay the API's fields. The model derives a GeoJSON `location` point from them on save (and the service sets it together with edited coordinates), indexed `2dsphere` for radius queries (`$geoWithin` / `$centerSphere`). Map bounding boxes use plain range queries on `latitude` / `longitude` (indexed together), which match the rectangular map viewport exactly and handle boxes crossing the antimeridian. Incidents stored before `location` existed are backfilled once when the server connects.
 
+Map clusters (`GET /incidents/clusters`) come from one aggregation over the same filter as the list:
+
+1. Each incident's position is projected to Web Mercator, as Leaflet draws it.
+2. Incidents are grouped by grid cell. There are `4 · 2^zoom` cells across the world, so a cell is about 64 px on screen. From zoom 17, incidents are grouped by `_id`, so each one stands alone.
+3. Each cluster keeps its count, average position and first incident.
+
+The client never downloads more than 500 clusters, whatever the zoom, and the response still reports the full total. The radar scan and "Use my location" use the browser's Geolocation API. The browser shares a position only with a secure page (HTTPS or localhost), and the position is never stored. A radar scan only adds the existing radius filter to the cluster query.
+
 ### 5.5 Photo Attachments
 
 Photos are files on local disk (`UPLOADS_DIR`, a Docker volume in production), named `<uuid><ext>`; the incident document holds their metadata. Uploads are raw request bodies parsed by `express.raw` only on the upload route and only after authentication; the format is identified from magic bytes. Files are served through an authenticated route rather than as static files, so incident photos are exactly as private as incidents. Deleting a photo or an incident deletes the files.

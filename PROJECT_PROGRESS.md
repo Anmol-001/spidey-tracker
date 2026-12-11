@@ -8,7 +8,7 @@
 
 **Development Methodology:** Sprint-Based Development
 
-**Current Status:** Complete: v1 scope delivered (Sprints 1–6.2) ✅
+**Current Status:** Complete: v1 scope delivered (Sprints 1–6.3) ✅
 
 ---
 
@@ -40,6 +40,7 @@
 | Sprint 6.0  | ✅ Complete | Incident editing & severity triage, admin delete, bbox / radius geo queries, Mongoose 9 |
 | Sprint 6.1  | ✅ Complete | Photo attachments (up to 5, local disk / Docker volume, EXIF stripped in the browser)   |
 | Sprint 6.2  | ✅ Complete | Playwright E2E suite in CI, tag-driven release workflow (GHCR image + GitHub release)   |
+| Sprint 6.3  | ✅ Complete | Map clustering, radar scan ("Scan near me", "Use my location"), live reporter notices   |
 
 ---
 
@@ -109,6 +110,8 @@
 - ✅ Incident editing (`PATCH /api/v1/incidents/:id`): reporter edits while open, assigned responder triages severity / category, admin any field; changed fields recorded in history
 - ✅ Admin moderation: `DELETE /api/v1/incidents/:id` (photos deleted too, `incident:deleted` broadcast)
 - ✅ Geospatial queries: `bbox` and `lat` / `lng` / `radiusKm` filters, GeoJSON `location` with `2dsphere` index, startup backfill
+- ✅ Map clusters (`GET /api/v1/incidents/clusters?zoom=`): one `$group` per Web Mercator grid cell, same filters as the list, capped at 500 clusters
+- ✅ Reporter notifications: `incident:progress` to the reporter's room when someone else assigns their incident or changes its status
 - ✅ Photo attachments: up to 5 JPEG / PNG / WebP per incident (5 MB each), type read from file bytes, stored under `UPLOADS_DIR`, served to signed-in users only
 
 ### Quality Assurance
@@ -128,7 +131,8 @@
 - ✅ Incident creation, listing, filtering, pagination, and detail integration test suites
 - ✅ Incident statistics integration test suite (RBAC, zero-fill, counts, workload, time-zone day buckets)
 - ✅ Incident edit / delete, geospatial filter and photo attachment integration suites
-- ✅ Playwright end-to-end suite (4 browser scenarios) in CI
+- ✅ Map cluster suite and `incident:progress` socket tests
+- ✅ Playwright end-to-end suite (5 browser scenarios) in CI
 - ✅ Unit tests for JWT utility and Zod validation middleware
 
 ---
@@ -152,13 +156,14 @@
 - ✅ Incident pages code-split (Leaflet in its own chunk); client unit tests with Vitest
 - ✅ Admin console (`/admin/users`): role and activation management
 - ✅ Incident map overview, "Reported by me" scope, usernames in history
-- ✅ Real-time incident refresh and assignment notices over Socket.IO
+- ✅ Real-time incident refresh and assignment notices over Socket.IO, plus progress notices for reporters (assigned, started, resolved, reopened)
 - ✅ Sessions survive reloads and token expiry: in-memory access token, one shared refresh on `401` or socket cut-off, request replay; no token in Web Storage
 - ✅ Login and register pages code-split (form libraries out of the main bundle: 434 kB)
 - ✅ Live dashboard (`/dashboard`, responder/admin): stat tiles, reports-per-day chart with table view, severity / category bars, responder workload
 - ✅ Edit report page (`/incidents/:id/edit`), severity / category triage and admin delete on the incident page
 - ✅ Photos: picker on the report form, gallery with add / remove on the incident page, browser-side re-encoding strips EXIF
-- ✅ Map view loads the incidents inside the visible area
+- ✅ Map view clusters the incidents inside the visible area (numbered bubbles that zoom in)
+- ✅ Radar scan on the map ("Scan near me", 1 / 5 / 25 km around the browser's location) and "Use my location" on the report form
 
 ---
 
@@ -178,7 +183,7 @@
 
 # Next Milestone
 
-None scheduled: the PRD's v1 scope is complete. Candidates beyond v1: horizontal scaling (Socket.IO Redis adapter), object storage for photos, notifications outside the app.
+None scheduled: the PRD's v1 scope is complete, including map clustering, radar scanning and instant notifications (Sprint 6.3). Not built: "telemetry streaming", which the PRD names but does not define. Candidates beyond v1: horizontal scaling (Socket.IO Redis adapter), object storage for photos, notifications outside the app.
 
 ---
 

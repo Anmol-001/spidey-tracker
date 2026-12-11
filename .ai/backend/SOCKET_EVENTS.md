@@ -11,14 +11,15 @@
 
 All events follow `[domain]:[action]`. Publish from the domain's `*.events.ts` module **after** the database write succeeds; payloads are summary DTOs (never audit trails, emails or secrets).
 
-| Event               | Room            | Publisher                                                                          |
-| ------------------- | --------------- | ---------------------------------------------------------------------------------- |
-| `incident:created`  | `authenticated` | `incidentEvents.created` (IncidentService.create)                                  |
-| `incident:updated`  | `authenticated` | `incidentEvents.updated` (assign / status changes, edits, photos added or removed) |
-| `incident:deleted`  | `authenticated` | `incidentEvents.deleted` (admin delete; payload `{ id }`)                          |
-| `incident:assigned` | `user:<id>`     | `incidentEvents.assigned` (assignment)                                             |
+| Event               | Room            | Publisher                                                                                                         |
+| ------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `incident:created`  | `authenticated` | `incidentEvents.created` (IncidentService.create)                                                                 |
+| `incident:updated`  | `authenticated` | `incidentEvents.updated` (assign / status changes, edits, photos added or removed)                                |
+| `incident:deleted`  | `authenticated` | `incidentEvents.deleted` (admin delete; payload `{ id }`)                                                         |
+| `incident:assigned` | `user:<id>`     | `incidentEvents.assigned` (assignment)                                                                            |
+| `incident:progress` | `user:<id>`     | `incidentEvents.progress` (reporter; assignment or status change by someone else; payload `{ action, incident }`) |
 
 ## 3. Client
 
-- `client/src/services/socket.client.ts` connects with the current access token; `useIncidentRealtime` (mounted via `RealtimeNotifications` in `AppLayout`) invalidates incident list, detail and stats queries on events and surfaces assignment notices. On a server-side cut (`io server disconnect`) or an `Unauthorized` handshake error it calls `refreshSession()`; the new token reconnects the socket.
+- `client/src/services/socket.client.ts` connects with the current access token; `useIncidentRealtime` (mounted via `RealtimeNotifications` in `AppLayout`) invalidates incident list, detail and stats queries on events and shows notices for assignments (`incident:assigned`) and for progress on the user's own reports (`incident:progress`). On a server-side cut (`io server disconnect`) or an `Unauthorized` handshake error it calls `refreshSession()`; the new token reconnects the socket.
 - Tests: `server/tests/integration/realtime/socket.test.ts`.

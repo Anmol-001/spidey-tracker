@@ -29,12 +29,12 @@
 ### FR-4: Geospatial Queries & Map Visualization (Sprint 4)
 
 - Query incidents within bounding box or radial proximity ($near, $geoWithin).
-- Implemented: `GET /incidents?bbox=minLng,minLat,maxLng,maxLat` and `?lat=&lng=&radiusKm=` (`$geoWithin` / `$centerSphere` on a `2dsphere` index). The map view loads the incidents in its visible area.
+- Implemented: `GET /incidents?bbox=minLng,minLat,maxLng,maxLat` and `?lat=&lng=&radiusKm=` (`$geoWithin` / `$centerSphere` on a `2dsphere` index). `GET /incidents/clusters?zoom=` groups the incidents in view into map clusters. The map view shows those clusters, and its radar scan ("Scan near me") searches a 1, 5 or 25 km radius around the browser's location. The report form can fill in the reporter's location.
 
 ### FR-5: Real-Time Event Dispatch (Sprint 5)
 
 - Emit WebSocket events on incident creation/updates to connected clients.
-- Implemented: `incident:created`, `incident:updated`, `incident:deleted`, `incident:assigned` (see `docs/05-api.md` §9).
+- Implemented: `incident:created`, `incident:updated`, `incident:deleted`, `incident:assigned`, and `incident:progress`, which tells reporters when their incident is assigned, started, resolved or reopened (see `docs/05-api.md` §9).
 
 ---
 
