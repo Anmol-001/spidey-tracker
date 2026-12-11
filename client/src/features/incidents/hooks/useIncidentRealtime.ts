@@ -3,18 +3,38 @@ import { useQueryClient } from '@tanstack/react-query';
 import { socketClient } from '../../../services/socket.client';
 import { refreshSession } from '../../../services/api.client';
 import { tokenStorage } from '../../../services/token.storage';
-import type { Incident } from '../incident.types';
+import type { Incident, IncidentStatus } from '../incident.types';
 import { INCIDENTS_QUERY_KEY } from './useIncidents';
+
+/** Something the signed-in user should hear about an incident */
+export interface IncidentNotice {
+  text: string;
+  incident: Incident;
+}
+
+/** incident:progress, sent to the reporter */
+interface IncidentProgress {
+  action: 'assigned' | 'status_changed';
+  incident: Incident;
+}
+
+const PROGRESS_TEXT: Record<'assigned' | IncidentStatus, string> = {
+  assigned: 'A responder was assigned to your report:',
+  in_progress: 'Work started on your report:',
+  resolved: 'Your report was resolved:',
+  open: 'Your report was reopened:',
+};
 
 /**
  * Keeps incident queries fresh from server events while signed in.
- * `onAssigned` fires when the current user is assigned an incident.
+ * `onNotice` fires when the current user is assigned an incident, and when one they
+ * reported is assigned or changes status.
  */
-export function useIncidentRealtime(onAssigned: (incident: Incident) => void): void {
+export function useIncidentRealtime(onNotice: (notice: IncidentNotice) => void): void {
   const token = useSyncExternalStore(tokenStorage.subscribe, tokenStorage.get);
   const queryClient = useQueryClient();
-  const onAssignedRef = useRef(onAssigned);
-  onAssignedRef.current = onAssigned;
+  const onNoticeRef = useRef(onNotice);
+  onNoticeRef.current = onNotice;
 
   useEffect(() => {
     if (!token) return;
@@ -27,7 +47,14 @@ export function useIncidentRealtime(onAssigned: (incident: Incident) => void): v
         queryKey: [...INCIDENTS_QUERY_KEY, 'detail', incident.id],
       });
     };
-    const assigned = (incident: Incident) => onAssignedRef.current(incident);
+    const assigned = (incident: Incident) =>
+      onNoticeRef.current({ text: 'You were assigned a new incident:', incident });
+    // incident:updated, sent alongside, refreshes the queries
+    const progress = ({ action, incident }: IncidentProgress) =>
+      onNoticeRef.current({
+        text: PROGRESS_TEXT[action === 'assigned' ? 'assigned' : incident.status],
+        incident,
+      });
 
     // The server cuts sockets when their access token expires (or the user is deactivated)
     // and rejects reconnects with a stale token. Renewing the token reconnects through this
@@ -44,6 +71,7 @@ export function useIncidentRealtime(onAssigned: (incident: Incident) => void): v
     socket.on('incident:updated', refresh);
     socket.on('incident:deleted', refresh);
     socket.on('incident:assigned', assigned);
+    socket.on('incident:progress', progress);
     socket.on('disconnect', onDisconnect);
     socket.on('connect_error', onConnectError);
 
@@ -52,6 +80,7 @@ export function useIncidentRealtime(onAssigned: (incident: Incident) => void): v
       socket.off('incident:updated', refresh);
       socket.off('incident:deleted', refresh);
       socket.off('incident:assigned', assigned);
+      socket.off('incident:progress', progress);
       socket.off('disconnect', onDisconnect);
       socket.off('connect_error', onConnectError);
       socketClient.disconnect();

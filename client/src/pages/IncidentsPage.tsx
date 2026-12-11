@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { Button, buttonClass } from '../components/ui/Button';
@@ -9,7 +9,7 @@ import { getApiErrorMessage } from '../utils/apiError';
 import { useAuth } from '../features/auth/hooks/useAuth';
 import { useIncidents } from '../features/incidents/hooks/useIncidents';
 import { IncidentListItem } from '../features/incidents/components/IncidentListItem';
-import { IncidentsOverviewMap } from '../features/incidents/components/IncidentsOverviewMap';
+import { IncidentsMapView } from '../features/incidents/components/IncidentsMapView';
 import {
   IncidentFiltersBar,
   type FilterKey,
@@ -40,19 +40,19 @@ export const IncidentsPage: React.FC = () => {
   ];
   const scope = scopeOptions.find((o) => o.value === params.get('scope'))?.value;
   const isMapView = params.get('view') === 'map';
-  // Visible map area; the map loads the incidents inside it
-  const [bbox, setBbox] = useState<string>();
 
   const filters: IncidentFilters = {
-    // The map shows up to 100 markers (API maximum) instead of a 20-item page
-    ...(isMapView ? { limit: 100, ...(bbox && { bbox }) } : { page }),
     ...(status && { status }),
     ...(category && { category }),
     ...(severity && { severity }),
     ...(user && scope === 'reported' && { createdBy: user.id }),
     ...(user && scope === 'assigned' && { assignedTo: user.id }),
   };
-  const { data, isPending, isError, error, isFetching, refetch } = useIncidents(filters);
+  // The map view loads its own clusters
+  const { data, isPending, isError, error, isFetching, refetch } = useIncidents(
+    { ...filters, page },
+    !isMapView,
+  );
 
   const update = (changes: Record<string, string | null>) =>
     setParams((prev) => {
@@ -101,7 +101,9 @@ export const IncidentsPage: React.FC = () => {
         ))}
       </div>
 
-      {isPending ? (
+      {isMapView ? (
+        <IncidentsMapView filters={filters} />
+      ) : isPending ? (
         <Spinner label="Loading incidents…" />
       ) : isError ? (
         <div className="space-y-3">
@@ -109,16 +111,6 @@ export const IncidentsPage: React.FC = () => {
           <Button variant="secondary" size="sm" onClick={() => void refetch()}>
             Try again
           </Button>
-        </div>
-      ) : isMapView ? (
-        // The map stays up when an area is empty, so the user can pan elsewhere
-        <div className="space-y-2">
-          <IncidentsOverviewMap incidents={data.items} onBoundsChange={setBbox} />
-          <p className="text-xs text-slate-500">
-            Showing {data.items.length} of {data.pagination.total} matching incidents
-            {bbox ? ' in this area' : ''}.
-            {data.items.length < data.pagination.total && ' Zoom in to see the rest.'}
-          </p>
         </div>
       ) : data.items.length === 0 ? (
         <p className="text-sm text-slate-400 py-10 text-center">

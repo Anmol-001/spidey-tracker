@@ -4,6 +4,8 @@ import type { ReportIncidentValues } from '../incident.schemas';
 import type {
   Incident,
   IncidentChanges,
+  IncidentClusterParams,
+  IncidentClusters,
   IncidentDetail,
   IncidentFilters,
   IncidentStats,
@@ -14,6 +16,13 @@ const BASE = '/api/v1/incidents';
 
 export async function listIncidents(filters: IncidentFilters): Promise<Paginated<Incident>> {
   const res = await apiClient.get<ApiResponse<Paginated<Incident>>>(BASE, { params: filters });
+  return unwrap(res.data);
+}
+
+export async function getIncidentClusters(
+  params: IncidentClusterParams,
+): Promise<IncidentClusters> {
+  const res = await apiClient.get<ApiResponse<IncidentClusters>>(`${BASE}/clusters`, { params });
   return unwrap(res.data);
 }
 

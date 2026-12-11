@@ -6,6 +6,7 @@ import {
   deleteAttachment,
   deleteIncident,
   getIncident,
+  getIncidentClusters,
   getIncidentStats,
   listIncidents,
   updateIncident,
@@ -14,6 +15,7 @@ import {
 } from '../services/incident.api';
 import type {
   IncidentChanges,
+  IncidentClusterParams,
   IncidentDetail,
   IncidentFilters,
   IncidentStatus,
@@ -22,10 +24,20 @@ import type {
 export const INCIDENTS_QUERY_KEY = ['incidents'] as const;
 const detailKey = (id: string) => [...INCIDENTS_QUERY_KEY, 'detail', id] as const;
 
-export function useIncidents(filters: IncidentFilters) {
+export function useIncidents(filters: IncidentFilters, enabled = true) {
   return useQuery({
     queryKey: [...INCIDENTS_QUERY_KEY, 'list', filters],
     queryFn: () => listIncidents(filters),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** Map clusters; under 'list' so realtime events and mutations refresh them like lists */
+export function useIncidentClusters(params: IncidentClusterParams) {
+  return useQuery({
+    queryKey: [...INCIDENTS_QUERY_KEY, 'list', 'clusters', params],
+    queryFn: () => getIncidentClusters(params),
     placeholderData: keepPreviousData,
   });
 }

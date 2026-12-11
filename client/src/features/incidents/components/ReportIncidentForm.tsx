@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router-dom';
+import { LocateFixed } from 'lucide-react';
 import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
 import { Textarea } from '../../../components/ui/Textarea';
@@ -16,6 +17,7 @@ import {
   type IncidentDetail,
 } from '../incident.types';
 import { useCreateIncident, useUpdateIncident } from '../hooks/useIncidents';
+import { useLocateUser } from '../hooks/useLocateUser';
 import { uploadAttachment } from '../services/incident.api';
 import { preparePhoto } from '../photo';
 import { IncidentMap, type MapPoint } from './IncidentMap';
@@ -62,6 +64,12 @@ export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident
   const pick = ({ latitude: lat, longitude: lng }: MapPoint) => {
     setValue('latitude', lat, { shouldValidate: true });
     setValue('longitude', lng, { shouldValidate: true });
+  };
+
+  const { locate, locating, error: locateError } = useLocateUser();
+  const pickMyLocation = async () => {
+    const position = await locate();
+    if (position) pick(position);
   };
 
   const onSubmit = (values: ReportIncidentValues) => {
@@ -117,7 +125,26 @@ export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident
 
       <fieldset className="space-y-2">
         <legend className="text-xs font-medium text-slate-300">Location</legend>
-        <p className="text-xs text-slate-500">Click the map, or type the coordinates.</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-slate-500">
+            Click the map, use your location, or type the coordinates.
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            isLoading={locating}
+            onClick={() => void pickMyLocation()}
+          >
+            {!locating && <LocateFixed className="h-4 w-4" aria-hidden="true" />}
+            {locating ? 'Locating…' : 'Use my location'}
+          </Button>
+        </div>
+        {locateError && (
+          <p role="alert" className="text-xs text-red-400">
+            {locateError}
+          </p>
+        )}
         <IncidentMap point={{ latitude, longitude }} onPick={pick} />
         <div className="grid grid-cols-2 gap-3">
           <Input

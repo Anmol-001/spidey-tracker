@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BellRing, X } from 'lucide-react';
-import type { Incident } from '../incident.types';
-import { useIncidentRealtime } from '../hooks/useIncidentRealtime';
+import { useIncidentRealtime, type IncidentNotice } from '../hooks/useIncidentRealtime';
 
 const DISMISS_AFTER_MS = 10000;
 
 /**
- * Subscribes to real-time incident events and shows a notice when the user is assigned one.
+ * Subscribes to real-time incident events and shows a notice when the user is assigned an
+ * incident, or one they reported is assigned or changes status.
  */
 export const RealtimeNotifications: React.FC = () => {
-  const [notice, setNotice] = useState<Incident | null>(null);
+  const [notice, setNotice] = useState<IncidentNotice | null>(null);
   useIncidentRealtime(setNotice);
 
   useEffect(() => {
@@ -25,13 +25,13 @@ export const RealtimeNotifications: React.FC = () => {
         <div className="glass-card rounded-xl border border-spider-500/40 p-4 flex gap-3 items-start">
           <BellRing className="h-5 w-5 text-spider-400 shrink-0" aria-hidden="true" />
           <div className="flex-1 text-sm">
-            <p className="text-slate-200">You were assigned a new incident:</p>
+            <p className="text-slate-200">{notice.text}</p>
             <Link
-              to={`/incidents/${notice.id}`}
+              to={`/incidents/${notice.incident.id}`}
               onClick={() => setNotice(null)}
               className="font-semibold text-spider-400 hover:underline"
             >
-              {notice.title}
+              {notice.incident.title}
             </Link>
           </div>
           <button

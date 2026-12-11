@@ -123,3 +123,30 @@ export interface IncidentFilters {
   /** Map viewport "minLng,minLat,maxLng,maxLat" */
   bbox?: string;
 }
+
+/** Query parameters accepted by GET /api/v1/incidents/clusters */
+export type IncidentClusterParams = Omit<IncidentFilters, 'page' | 'limit'> & {
+  /** Map zoom: sets how close incidents must be to share a cluster */
+  zoom: number;
+  /** Radius search: all three together */
+  lat?: number;
+  lng?: number;
+  radiusKm?: number;
+};
+
+/** Incidents close together on screen at the requested zoom */
+export interface IncidentCluster {
+  /** Average position of the incidents in the cluster */
+  latitude: number;
+  longitude: number;
+  count: number;
+  /** The incident itself when the cluster holds just one */
+  incident: Pick<Incident, 'id' | 'title' | 'status'> | null;
+}
+
+/** GET /api/v1/incidents/clusters */
+export interface IncidentClusters {
+  clusters: IncidentCluster[];
+  /** Matching incidents in the area, including any beyond the cluster cap */
+  total: number;
+}
