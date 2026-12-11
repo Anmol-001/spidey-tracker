@@ -11,6 +11,8 @@ spidey-tracker/
 ├── .ai/                      # AI assistant context and rules
 ├── docs/                     # Comprehensive technical documentation
 ├── design/                   # UI mockups, assets, and design system
+├── e2e/                      # Playwright end-to-end suite (start-server.mjs seeds an in-memory MongoDB)
+├── playwright.config.ts      # Playwright configuration (npm run test:e2e)
 ├── server/                   # Domain-agnostic Express backend
 │   ├── src/
 │   │   ├── modules/          # Feature-based domain modules
@@ -172,3 +174,18 @@ These fields are strictly managed and assigned by the backend:
 - `status` = `INCIDENT_STATUS.OPEN` (`"open"`)
 - `severity` = `INCIDENT_SEVERITY.MEDIUM` (`"medium"`)
 - `assignedTo` = `null`
+
+After creation (`IncidentService.updateIncident`, `PATCH /incidents/:id`):
+
+- The **reporter** may edit the report (title, description, category, address, location) only while the incident is `open`.
+- The **assigned responder** triages `severity` and `category`.
+- **Admins** may change any of these fields and delete incidents (moderation).
+- `status` and `assignedTo` change only through their own endpoints (`/status`, `/assign`).
+
+### 5.4 Geospatial Data
+
+`latitude` / `longitude` stay the API's fields. The model derives a GeoJSON `location` point from them on save (and the service sets it together with edited coordinates), indexed `2dsphere` for radius queries (`$geoWithin` / `$centerSphere`). Map bounding boxes use plain range queries on `latitude` / `longitude` (indexed together), which match the rectangular map viewport exactly and handle boxes crossing the antimeridian. Incidents stored before `location` existed are backfilled once when the server connects.
+
+### 5.5 Photo Attachments
+
+Photos are files on local disk (`UPLOADS_DIR`, a Docker volume in production), named `<uuid><ext>`; the incident document holds their metadata. Uploads are raw request bodies parsed by `express.raw` only on the upload route and only after authentication; the format is identified from magic bytes. Files are served through an authenticated route rather than as static files, so incident photos are exactly as private as incidents. Deleting a photo or an incident deletes the files.

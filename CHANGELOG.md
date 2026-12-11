@@ -2,6 +2,59 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.2.0] - 2026-12-11 (Sprint 6.2 E2E Tests & Release Packaging)
+
+### Added
+
+- Playwright end-to-end suite (`e2e/`, `npm run test:e2e`): 4 browser scenarios against the production build on an in-memory MongoDB: a citizen reports an incident with a photo and edits it; an admin assigns and the responder triages, resolves and opens the dashboard; an admin deletes an incident; the map loads the incidents in its visible area.
+- CI `e2e` job (headless Chromium); the Playwright report is uploaded when it fails.
+- Release workflow (`.github/workflows/release.yml`): pushing a `v*` tag publishes the Docker image to GitHub Container Registry (`:<tag>` and `:latest`) and creates a GitHub release with generated notes.
+
+### Changed
+
+- Docs brought up to date for Sprints 6.0–6.2 (architecture, database, API, testing, deployment, roadmap); the PRD's v1 scope is complete.
+
+## [6.1.0] - 2026-12-11 (Sprint 6.1 Photo Attachments)
+
+### Added
+
+- Up to 5 photos per incident: `POST /api/v1/incidents/:id/attachments` (raw JPEG, PNG or WebP body, at most 5 MB), `GET` and `DELETE /api/v1/incidents/:id/attachments/:attachmentId`. The reporter, the assigned responder and admins add photos; the uploader or an admin removes them. The format is read from the file's bytes, not the declared `Content-Type`.
+- Photos are stored on local disk under `UPLOADS_DIR` (`/app/uploads` in the image, the `uploads` volume in Compose) and served only to signed-in users. Deleting an incident deletes its photos.
+- Client: photo picker on the report form and a Photos section on the incident page. Photos are re-encoded in the browser as JPEG (at most 2048 px), which strips EXIF metadata such as GPS position.
+- `server/tests/integration/incident/attachments.test.ts` (8 tests).
+
+### Changed
+
+- `413` responses name the limit that applied (1MB for JSON bodies, 5MB for photos).
+- CSP `img-src` allows `blob:` (photos are displayed from authenticated downloads).
+
+## [6.0.0] - 2026-12-11 (Sprint 6.0 Incident Editing, Moderation & Geospatial Queries)
+
+### Added
+
+- `PATCH /api/v1/incidents/:id`: the reporter edits title, description, category, address and location while the incident is `open`; the assigned responder triages `severity` and `category`; admins change any of these. Fields outside the caller's permission are rejected with `403`; a concurrent assignment or status change returns `409`. Each edit appends an `updated` history entry listing the changed fields.
+- `DELETE /api/v1/incidents/:id` (admin, `204`) for moderation; broadcasts `incident:deleted`.
+- Geospatial filters on `GET /api/v1/incidents`: `bbox=minLng,minLat,maxLng,maxLat` (boxes crossing the antimeridian supported) and `lat` + `lng` + `radiusKm`. Incidents gain a GeoJSON `location` with a `2dsphere` index, backfilled at startup for existing incidents.
+- Client: "Edit report" page (`/incidents/:id/edit`), severity and category triage on the incident page, admin "Delete incident", edit entries in the timeline. The map view loads the incidents inside the visible area as it is panned and zoomed.
+- `incident/update.test.ts` (9 tests), `incident/geo.test.ts` (4 tests), client `geo.test.ts` (3 tests); permission tests extended.
+
+### Changed
+
+- Mongoose 8.9 → 9.13 and mongodb-memory-server 11 → 12. Mongoose 9 requires Node.js 20.19 or later. The test MongoDB binary stays at 8.2.6 (pinned in the root `package.json`).
+
+### Security
+
+- 4 critical advisories in the `mongodb` driver cleared by the Mongoose 9 upgrade; `npm audit` reports 0 vulnerabilities.
+
+## [5.2.0] - 2026-12-11 (Sprint 5.2 Dashboard & Analytics)
+
+### Added
+
+- `GET /api/v1/incidents/stats` (responder, admin): counts by status, severity and category, unresolved unassigned count, reports per day for the last 14 days and responder workload, from one `$facet` aggregation. Optional `tz` (IANA zone, default `UTC`) sets the day boundaries; unknown zones are rejected with `400`.
+- Dashboard page (`/dashboard`, responders and admins, code-split): stat tiles, reports-per-day column chart with a table view, severity and category bars, responder workload table. Refreshes live on incident socket events.
+- Navbar "Dashboard" link for responders and admins.
+- `server/tests/integration/incident/stats.test.ts` (5 tests); Postman request `GET /incidents/stats`.
+
 ## [5.1.0] - 2026-12-03 (Sprint 5.1 Sessions & Zod 4)
 
 ### Added

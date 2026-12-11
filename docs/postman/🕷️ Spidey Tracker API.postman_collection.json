@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "f8f53e9f-c8c5-45c0-814a-e49314e450d4",
     "name": "🕷️ Spidey Tracker API",
-    "description": "Production-grade Postman collection for Spidey Tracker API. Contains Health, Authentication, User Profile, and Incident modules for Sprint 3.3.",
+    "description": "Production-grade Postman collection for Spidey Tracker API. Contains Health, Authentication, User and Incident requests (through Sprint 6.2).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -606,10 +606,89 @@
                   "value": "open",
                   "description": "Optional status filter (open, in_progress, resolved)",
                   "disabled": true
+                },
+                {
+                  "key": "bbox",
+                  "value": "-74.1,40.6,-73.9,40.8",
+                  "description": "Optional map area: minLng,minLat,maxLng,maxLat (minLng > maxLng crosses the antimeridian)",
+                  "disabled": true
+                },
+                {
+                  "key": "lat",
+                  "value": "40.7128",
+                  "description": "Radius search centre latitude (with lng and radiusKm)",
+                  "disabled": true
+                },
+                {
+                  "key": "lng",
+                  "value": "-74.006",
+                  "description": "Radius search centre longitude (with lat and radiusKm)",
+                  "disabled": true
+                },
+                {
+                  "key": "radiusKm",
+                  "value": "5",
+                  "description": "Radius search distance in km (with lat and lng; max 20000)",
+                  "disabled": true
                 }
               ]
             },
-            "description": "Protected endpoint to query and retrieve paginated incidents. Supports sorting (newest first with deterministic _id tie-breaker) and filtering by category, severity, and status."
+            "description": "Protected endpoint to query and retrieve paginated incidents. Supports sorting (newest first with deterministic _id tie-breaker) and filtering by category, severity, and status. Geospatial filters: bbox, or lat + lng + radiusKm together."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /incidents/stats (responder, admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Dashboard statistics returned\", function () {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.expect(data.total).to.be.a(\"number\");",
+                  "    pm.expect(data.byStatus).to.have.all.keys(\"open\", \"in_progress\", \"resolved\");",
+                  "    pm.expect(data.bySeverity).to.have.all.keys(\"low\", \"medium\", \"high\", \"critical\");",
+                  "    pm.expect(data.byCategory).to.be.an(\"object\");",
+                  "    pm.expect(data.unassigned).to.be.a(\"number\");",
+                  "    pm.expect(data.daily).to.have.lengthOf(14);",
+                  "    pm.expect(data.workload).to.be.an(\"array\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/stats?tz=UTC",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "incidents", "stats"],
+              "query": [
+                {
+                  "key": "tz",
+                  "value": "UTC",
+                  "description": "IANA time zone for the per-day buckets (defaults to UTC), e.g. Asia/Kolkata"
+                }
+              ]
+            },
+            "description": "Dashboard statistics over all incidents: counts by status, severity and category, unresolved unassigned count, reports per day for the last 14 days, and responder workload. Responders and admins only (citizens get 403)."
           },
           "response": []
         },
@@ -660,6 +739,219 @@
               "path": ["api", "{{apiVersion}}", "incidents", "{{incidentId}}"]
             },
             "description": "Protected endpoint retrieving the detailed sanitized DTO for a specific incident by its 24-hex-character ObjectId."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /incidents/:id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Edit applied and recorded in history\", function () {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.expect(data.address).to.eql(\"125 Wall St, New York, NY\");",
+                  "    const entry = data.history.at(-1);",
+                  "    pm.expect(entry.action).to.eql(\"updated\");",
+                  "    pm.expect(entry.fields).to.include(\"address\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Armed robbery reported at Financial District branch. Suspects left in a grey van.\",\n  \"address\": \"125 Wall St, New York, NY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/{{incidentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "incidents", "{{incidentId}}"]
+            },
+            "description": "Edit an incident; send only the fields to change. The reporter edits title, description, category, address, latitude and longitude while the incident is open; the assigned responder triages severity and category; admins change any of these. Other fields get 403; status and assignee change only through /status and /assign. An empty address clears it. Run before /assign and /status so the incident is still open."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /incidents/:id/attachments",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Photo listed on the incident\", function () {",
+                  "    const attachment = pm.response.json().data.attachments.at(-1);",
+                  "    pm.expect(attachment.contentType).to.match(/^image\\//);",
+                  "    pm.collectionVariables.set(\"attachmentId\", attachment.id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "image/jpeg",
+                "type": "text",
+                "description": "image/jpeg, image/png or image/webp, matching the file"
+              }
+            ],
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/{{incidentId}}/attachments",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "incidents", "{{incidentId}}", "attachments"]
+            },
+            "description": "Attach a photo: choose a JPEG, PNG or WebP file (max 5 MB) as the binary body. The reporter, the assigned responder and admins can add photos, up to 5 per incident. The format is read from the file's bytes (415 if it is not an image); 413 over 5 MB; 409 at the limit. Returns the updated incident and stores the new attachment's id in {{attachmentId}}."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /incidents/:id/attachments/:attachmentId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Image returned\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^image\\//);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/{{incidentId}}/attachments/{{attachmentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "{{apiVersion}}",
+                "incidents",
+                "{{incidentId}}",
+                "attachments",
+                "{{attachmentId}}"
+              ]
+            },
+            "description": "Download a photo (any signed-in user). Served with private, immutable caching."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /incidents/:id/attachments/:attachmentId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Photo removed from the incident\", function () {",
+                  "    const ids = pm.response.json().data.attachments.map((a) => a.id);",
+                  "    pm.expect(ids).to.not.include(pm.collectionVariables.get(\"attachmentId\"));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/{{incidentId}}/attachments/{{attachmentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "{{apiVersion}}",
+                "incidents",
+                "{{incidentId}}",
+                "attachments",
+                "{{attachmentId}}"
+              ]
+            },
+            "description": "Remove a photo and its file. Only the uploader or an admin. Returns the updated incident."
           },
           "response": []
         },
@@ -778,6 +1070,43 @@
             "description": "Admin or the assigned responder. Allowed transitions: open -> in_progress (requires assignee), in_progress -> resolved, resolved -> open (admin only). 409 for invalid transitions or concurrent modification."
           },
           "response": []
+        },
+        {
+          "name": "DELETE /incidents/:id (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 204 No Content\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/{{incidentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "incidents", "{{incidentId}}"]
+            },
+            "description": "Moderation: delete an incident and its photos (admin only, 204). Broadcasts incident:deleted. Run last: later requests on {{incidentId}} return 404."
+          },
+          "response": []
         }
       ]
     }
@@ -810,6 +1139,11 @@
     },
     {
       "key": "userId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "attachmentId",
       "value": "",
       "type": "string"
     }

@@ -21,6 +21,7 @@ Spidey Tracker follows an observable-behavior-first automated testing strategy b
 | **Supertest**             | HTTP assertion library testing the Express application via ephemeral server binding       |
 | **MongoDB Memory Server** | Ephemeral, in-memory MongoDB daemon providing isolated database instances per test worker |
 | **@vitest/coverage-v8**   | Native V8 coverage instrumentation engine                                                 |
+| **Playwright**            | Browser end-to-end tests (Chromium) against the production build                          |
 
 ---
 
@@ -54,7 +55,11 @@ server/
 │       │   ├── create.test.ts      # POST /api/v1/incidents creation, defaults & invariant guards
 │       │   ├── list.test.ts        # GET /api/v1/incidents pagination, filtering & ordering tests
 │       │   ├── detail.test.ts      # GET /api/v1/incidents/:id detail retrieval, 404 & 400 tests
-│       │   └── lifecycle.test.ts   # Assignment, status transitions, history, concurrency
+│       │   ├── lifecycle.test.ts   # Assignment, status transitions, history, concurrency
+│       │   ├── stats.test.ts       # GET /api/v1/incidents/stats aggregation, time zones, RBAC
+│       │   ├── update.test.ts      # PATCH / DELETE /api/v1/incidents/:id field permissions, moderation
+│       │   ├── geo.test.ts         # Bounding-box and radius filters, antimeridian
+│       │   └── attachments.test.ts # Photo upload, serving, limits, removal, file cleanup
 │       ├── realtime/
 │       │   └── socket.test.ts      # Socket.IO auth, events, deactivation and token-expiry cut-off
 │       ├── production/
@@ -65,9 +70,17 @@ server/
 └── vitest.config.ts                # Server Vitest configuration
 
 client/src/
-├── features/incidents/incident.permissions.test.ts  # Which lifecycle actions each role sees
+├── features/incidents/geo.test.ts                   # Map viewport → bbox query, longitude wrapping
+├── features/incidents/incident.permissions.test.ts  # Which lifecycle, edit, triage and photo actions each role sees
 ├── features/incidents/incident.schemas.test.ts      # Report form validation
 └── services/api.client.test.ts                      # Token renewal: shared refresh, retry, sign-out
+
+e2e/                          # Playwright (config: playwright.config.ts at the root)
+├── start-server.mjs          # Built server on an in-memory MongoDB, seeded admin + responder
+├── accounts.json             # Seeded account names and the shared test password
+├── helpers.ts                # Sign-in / sign-out, API shortcuts, test image
+├── report-incident.spec.ts   # Citizen: register, report with a photo, edit the report
+└── dispatch.spec.ts          # Admin & responder: assign, triage, resolve, dashboard, delete, map area
 ```
 
 ---
@@ -82,9 +95,12 @@ All commands can be run from the repository root or within the `server` workspac
 | **Root**   | `npm run test:client`                      | Runs only the client unit tests (Vitest, no DOM)        |
 | **Root**   | `npm run test:watch`                       | Runs the server test suite in interactive watch mode    |
 | **Root**   | `npm run test:coverage`                    | Runs the server test suite with V8 code coverage report |
+| **Root**   | `npm run test:e2e`                         | Builds both workspaces, then runs the Playwright suite  |
 | **Server** | `npm test --workspace=server`              | Runs tests directly within server workspace             |
 | **Server** | `npm run test:watch --workspace=server`    | Runs watch mode within server workspace                 |
 | **Server** | `npm run test:coverage --workspace=server` | Runs coverage report within server workspace            |
+
+**E2E runs.** Install the browser once per machine with `npx playwright install chromium`. `npm run test:e2e` builds the server and the client (`--mode e2e`, which reads `client/.env.e2e` so the client calls the API on its own origin), starts `e2e/start-server.mjs` on port 5055 (the built server on an in-memory MongoDB, uploads in a temporary directory, the admin and responder from `e2e/accounts.json` seeded) and runs the specs in Chromium. Locally a server already listening on 5055 is reused; CI always starts a fresh one. Each spec sends its own `X-Forwarded-For` header (the E2E server trusts one proxy hop), so specs do not share a rate-limit budget.
 
 ---
 
@@ -94,6 +110,7 @@ All commands can be run from the repository root or within the `server` workspac
 2. **Per-Test Cleanup (`beforeEach`)**: Every test begins with a clean slate; collections are cleared via `deleteMany({})` to prevent test-ordering state pollution.
 3. **Global After All**: Mongoose disconnects cleanly, and the ephemeral `MongoMemoryServer` instance is stopped.
 4. **Safety Guarantee**: If neither an in-memory server nor an explicit test URI is available, the setup aborts immediately with a clear configuration error. Production database URIs are never connected to during test execution.
+5. **Pinned Binary**: The MongoDB version `mongodb-memory-server` downloads is pinned to 8.2.6 in the root `package.json` (`config.mongodbMemoryServer.version`), so library upgrades do not trigger a new (slow) download. Uploaded test photos go to a temporary directory (`tests/setup.ts` sets `UPLOADS_DIR`).
 
 ---
 
@@ -102,7 +119,7 @@ All commands can be run from the repository root or within the `server` workspac
 - **Layered Rate Limiting**: The production backend intentionally implements dual-layer rate limiting: an API-level limiter (`/api/v1/*`, 100 req/15min) and an Auth-specific limiter (`/api/v1/auth/*`, 10 req/1min).
 - **Test Isolation**: Rate limit testing runs in dedicated isolated integration suites. General endpoint suites execute with standard test volume well under threshold limits.
 - **Health Endpoint Exemption**: `/health` explicitly bypasses the API rate limiter to guarantee monitoring probes are never throttled.
-- **1MB Payload Enforcement**: Body parsers reject requests exceeding 1MB with `413 Payload Too Large` and standard error envelope `PAYLOAD_TOO_LARGE`.
+- **1MB Payload Enforcement**: Body parsers reject requests exceeding 1MB with `413 Payload Too Large` and standard error envelope `PAYLOAD_TOO_LARGE`. Photo uploads (`POST /incidents/:id/attachments`) accept up to 5MB.
 
 ---
 
@@ -111,9 +128,9 @@ All commands can be run from the repository root or within the `server` workspac
 The test infrastructure is fully headless and deterministic:
 
 - Zero external dependencies or network requirements (uses embedded in-memory MongoDB binary).
-- Runs across all Node 20+ environments (Linux, macOS, Windows).
+- Runs on Node.js 20.19+ (Linux, macOS, Windows).
 - Clean exit codes compatible with GitHub Actions or other CI pipelines (`vitest run` exits `0` on pass, `1` on failure).
-- `.github/workflows/ci.yml` runs every gate (type-check, lint, format, server + client tests, build) plus a production `docker build` on each push to `main` and every pull request; see [08-deployment.md](08-deployment.md).
+- `.github/workflows/ci.yml` runs every gate (type-check, lint, format, server + client tests, build), then the Playwright E2E suite and a production `docker build` on each push to `main` and every pull request; see [08-deployment.md](08-deployment.md).
 
 ---
 
@@ -124,10 +141,31 @@ The test infrastructure is fully headless and deterministic:
 - **Code Style Gate**: Prettier must verify all source files without formatting deviations.
 - **Test Gate**: `npm test` (server integration + client unit suites) must pass.
 - **Build Gate**: `npm run build` must succeed for both workspaces.
+- **E2E Gate**: `npm run test:e2e` must pass (CI runs it after the gates above).
 
 ---
 
 ## 3. Sprint Verification Logs
+
+### 3.0h Sprints 6.0–6.2 — Editing, Geospatial, Photos & E2E Verification
+
+**Automated (server):**
+
+- `incident/update.test.ts` (9 tests) — the reporter edits an open report and history records only the changed fields; the GeoJSON `location` follows moved coordinates; an empty address clears it; reporters cannot set severity or edit once work has started; only the assigned responder triages severity and category; admins change any field; a no-op edit writes no history; other citizens 403, bad bodies 400, unknown incidents 404, anonymous 401; only admins delete.
+- `incident/geo.test.ts` (4 tests) — radius filter (2 km vs 10 km), bounding boxes including one across the antimeridian, geo combined with attribute filters, partial radius parameters and malformed boxes 400.
+- `incident/attachments.test.ts` (8 tests) — a photo is stored and served to any signed-in user; incidents stored before attachments existed accept photos; the reporter, assignee and admins may add photos, others 403; non-images, spoofed `Content-Type`, files over 5 MB and anonymous uploads are rejected; the 5-photo cap leaves no files behind; the uploader or an admin removes a photo and its file; deleting an incident deletes its files; malformed attachment IDs 400.
+
+**Automated (client):** `geo.test.ts` (3 tests: viewport → `bbox`, wrapped longitudes, views wider than the world); `incident.permissions.test.ts` now covers edit, triage and photo permissions (8 tests).
+
+**E2E (Playwright, Chromium, production build on one origin) — 4/4:** a citizen registers, reports an incident with a photo and edits the report; an admin assigns it and the responder triages severity, starts and resolves it, then opens the dashboard; an admin deletes an incident; the map view loads the incidents in the visible area.
+
+**Mongoose 9 upgrade:** clears 4 critical `npm audit` advisories in the `mongodb` driver (`npm audit`: 0 vulnerabilities). At the end of Sprint 6.2: server 133/133, client 18/18, E2E 4/4.
+
+**Container smoke run** (production image against `mongo:7`, all checks passed): runs as `node` with `/app/uploads` owned by `node`; readiness; client SPA fallback; CSP allows `blob:` images; register and report; radius and bounding-box queries; report edit recorded in history; photo written to the named volume and downloaded byte-for-byte; the image `HEALTHCHECK` command passes; the photo is still served after the container is replaced. Pre-6.0 data: an incident stored without `location` or `attachments` gets its `location` from the startup backfill, is found by radius search, loads, and accepts a photo.
+
+### 3.0g Sprint 5.2 — Dashboard Verification
+
+**Automated (server):** `incident/stats.test.ts` (5 tests) — anonymous 401 and citizen 403; zero-filled stats on an empty database; counts by status, severity, category, assignment and responder; daily buckets follow the requested time zone; unknown time zones and extra parameters 400.
 
 ### 3.0f Sprint 5.1 — Refresh-Token Sessions & Zod 4 Verification
 

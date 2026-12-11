@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-red.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg)](https://www.typescriptlang.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-20.x%20%7C%2022.x-green.svg)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-20.19%2B%20%7C%2022.x-green.svg)](https://nodejs.org/)
 
 A production-grade, full-stack MERN monorepo sighting and incident tracking platform. While the frontend presents a high-tech Spider-Man visual interface, the backend is built on a strictly generic, domain-agnostic tracking architecture ready to support **SignalScout**, **Disaster Tracker**, **Wildlife Tracker**, **Lost Pet Tracker**, or **Emergency Response Tracker**.
 
@@ -79,6 +79,11 @@ Detailed project documentation is available inside the **docs/** directory.
 - Create Incident API (`POST /api/v1/incidents`)
 - List Incidents API (`GET /api/v1/incidents`) with offset pagination, filtering, and deterministic ordering
 - Incident Detail API (`GET /api/v1/incidents/:id`) with 24-hex ObjectId validation and 404 handling
+- Incident Statistics API (`GET /api/v1/incidents/stats`, responder/admin) for the dashboard
+- Incident editing (`PATCH /api/v1/incidents/:id`): reporters edit open reports, the assigned responder triages severity and category, admins change anything; every edit is recorded in the history
+- Admin moderation (`DELETE /api/v1/incidents/:id`)
+- Geospatial queries: incidents in a map bounding box (`bbox`) or within a radius of a point (`lat`, `lng`, `radiusKm`) on a `2dsphere` index
+- Photo attachments: up to 5 JPEG / PNG / WebP photos per incident (5MB each), stored on local disk or a Docker volume
 - Protected incident reporting for authenticated users
 - Strict Zod request validation for incident creation and query parameters
 - Secure backend-managed incident defaults (`createdBy`, `status`, `severity`, `assignedTo`)
@@ -90,7 +95,8 @@ Detailed project documentation is available inside the **docs/** directory.
 - JWT secrets and expiration fully environment-driven
 - Real-time role and active account (`isActive`) verification directly sourced from MongoDB during authentication
 - Rate-limiting protection via `express-rate-limit` (targeted auth limiter on login/register, general limiter on API routes)
-- Request body payload ceiling strictly enforced at 1MB to prevent DoS memory exhaustion
+- Request body payload ceiling strictly enforced at 1MB to prevent DoS memory exhaustion (5MB for photo uploads)
+- Photo uploads checked by their file bytes rather than the declared type, stored under random names and served only to signed-in users; the web client strips EXIF metadata (such as GPS position) before uploading
 - Single database lookup optimization on canonical `/api/v1/users/me` endpoint
 - Fail-safe authorization error handling returning standardized `401 Unauthorized`, `403 Forbidden`, and `429 Too Many Requests` envelopes
 - Production startup refuses a missing `MONGODB_URI` or a weak / placeholder `JWT_ACCESS_SECRET`; database URIs are never logged
@@ -122,6 +128,10 @@ Detailed project documentation is available inside the **docs/** directory.
 - Incident map overview and "Reported by me" / "Assigned to me" views
 - Admin console for roles and account activation (`/admin/users`)
 - Real-time updates over Socket.IO (live lists and detail pages, assignment notices)
+- Live dashboard for responders and admins (`/dashboard`): status counts, reports per day, severity / category breakdowns, responder workload
+- Report editing (`/incidents/:id/edit`), severity / category triage and admin delete on the incident page
+- Photos on the report form and the incident page
+- Map view that loads the incidents in the visible area as you pan and zoom
 
 ---
 
@@ -129,7 +139,7 @@ Detailed project documentation is available inside the **docs/** directory.
 
 ## Prerequisites
 
-- Node.js **20.x** or **22.x**
+- Node.js **20.19+** or **22.x**
 - npm **10.x** or newer
 - MongoDB Atlas (recommended) or local MongoDB
 
@@ -197,19 +207,20 @@ Admins can then grant `responder` / `admin` roles through `PATCH /api/v1/users/:
 
 # 🛠️ Available Scripts
 
-| Command                                                   | Description                           |
-| --------------------------------------------------------- | ------------------------------------- |
-| npm run dev                                               | Start client and server               |
-| npm run dev:server                                        | Start backend only                    |
-| npm run dev:client                                        | Start frontend only                   |
-| npm run build                                             | Build all workspaces                  |
-| npm run type-check                                        | TypeScript validation                 |
-| npm run lint                                              | ESLint                                |
-| npm run lint:fix                                          | Fix ESLint issues                     |
-| npm run format                                            | Format using Prettier                 |
-| npm run format:check                                      | Verify formatting                     |
-| npm test                                                  | Run backend and client test suites    |
-| npm run admin:promote --workspace=server -- &lt;email&gt; | Promote a registered account to admin |
+| Command                                                   | Description                                                                                  |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| npm run dev                                               | Start client and server                                                                      |
+| npm run dev:server                                        | Start backend only                                                                           |
+| npm run dev:client                                        | Start frontend only                                                                          |
+| npm run build                                             | Build all workspaces                                                                         |
+| npm run type-check                                        | TypeScript validation                                                                        |
+| npm run lint                                              | ESLint                                                                                       |
+| npm run lint:fix                                          | Fix ESLint issues                                                                            |
+| npm run format                                            | Format using Prettier                                                                        |
+| npm run format:check                                      | Verify formatting                                                                            |
+| npm test                                                  | Run backend and client test suites                                                           |
+| npm run test:e2e                                          | Build, then run the Playwright browser suite (first time: `npx playwright install chromium`) |
+| npm run admin:promote --workspace=server -- &lt;email&gt; | Promote a registered account to admin                                                        |
 
 ---
 
@@ -409,6 +420,8 @@ Query Parameters:
 - `category`: Optional filter (`crime`, `fire`, `accident`, `medical`, `natural_disaster`, `other`)
 - `severity`: Optional filter (`low`, `medium`, `high`, `critical`)
 - `status`: Optional filter (`open`, `in_progress`, `resolved`)
+- `bbox`: Optional map area `minLng,minLat,maxLng,maxLat` (may cross the antimeridian)
+- `lat`, `lng`, `radiusKm`: Optional radius search; give all three together
 
 Returns `200 OK`
 
@@ -488,6 +501,23 @@ Returns `200 OK`
 
 ---
 
+### More Incident Endpoints
+
+| Method | Path                                              | Who                                                       |
+| ------ | ------------------------------------------------- | --------------------------------------------------------- |
+| PATCH  | `/api/v1/incidents/:id`                           | Reporter (while open), assigned responder (triage), admin |
+| DELETE | `/api/v1/incidents/:id`                           | Admin                                                     |
+| PATCH  | `/api/v1/incidents/:id/assign`                    | Admin                                                     |
+| PATCH  | `/api/v1/incidents/:id/status`                    | Assigned responder, admin                                 |
+| GET    | `/api/v1/incidents/stats`                         | Responder, admin                                          |
+| POST   | `/api/v1/incidents/:id/attachments`               | Reporter, assigned responder, admin (raw image body)      |
+| GET    | `/api/v1/incidents/:id/attachments/:attachmentId` | Any signed-in user                                        |
+| DELETE | `/api/v1/incidents/:id/attachments/:attachmentId` | Uploader, admin                                           |
+
+Request and response details: [docs/05-api.md](docs/05-api.md) §6.
+
+---
+
 # 🔒 Authentication & Authorization Flow
 
 ```text
@@ -547,6 +577,7 @@ Every sprint undergoes:
 - TypeScript compilation
 - ESLint verification
 - Prettier verification
+- Automated suites: Vitest + Supertest on an in-memory MongoDB (server), Vitest (client), Playwright in Chromium (end to end), all run in CI
 
 ---
 
@@ -575,11 +606,14 @@ Every sprint undergoes:
 
 - Sprint 5.0 – Production Readiness (Docker, CI, config hardening, deployment guide)
 - Sprint 5.1 – Refresh-Token Sessions & Zod 4 Upgrade
+- Sprint 5.2 – Dashboard & Analytics
+- Sprint 6.0 – Incident Editing, Moderation & Geospatial Queries
+- Sprint 6.1 – Photo Attachments
+- Sprint 6.2 – E2E Tests & Release Packaging
 
 ## 📅 Planned
 
-- File / photo attachments on incidents
-- Dashboard & analytics
+Nothing scheduled: the v1 scope is complete. Ideas beyond v1 are listed in [docs/06-roadmap.md](docs/06-roadmap.md).
 
 ---
 

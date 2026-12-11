@@ -3,13 +3,13 @@
 ## 1. System Architecture & Constraints
 
 - **Platform Architecture**: Monorepo using npm workspaces (`@spidey-tracker/server`, `@spidey-tracker/client`).
-- **Runtime**: Node.js >= 18, Express 4.x, React 18, Vite 6.
-- **Database**: MongoDB 7.x with Mongoose ODM.
+- **Runtime**: Node.js >= 20.19 (required by Mongoose 9), Express 4.x, React 18, Vite 6.
+- **Database**: MongoDB 7.x or later with Mongoose 9 ODM.
 - **Communication Protocols**: HTTP/1.1 REST JSON API + WebSocket (Socket.IO).
 
 ---
 
-## 2. Functional Requirements (Current & Planned)
+## 2. Functional Requirements (all implemented as of Sprint 6.2)
 
 ### FR-1: Health & Telemetry Probing (Sprint 1)
 
@@ -24,14 +24,17 @@
 ### FR-3: Sighting & Incident Management (Sprint 3)
 
 - Create, read, update, and delete sighting documents with geolocation coordinates (`latitude`, `longitude`).
+- Implemented: `POST /incidents`, `GET /incidents[/:id]`, `PATCH /incidents/:id` (report edits and triage), `/assign`, `/status`, `DELETE /incidents/:id` (admin), photo attachments (`/incidents/:id/attachments`).
 
 ### FR-4: Geospatial Queries & Map Visualization (Sprint 4)
 
 - Query incidents within bounding box or radial proximity ($near, $geoWithin).
+- Implemented: `GET /incidents?bbox=minLng,minLat,maxLng,maxLat` and `?lat=&lng=&radiusKm=` (`$geoWithin` / `$centerSphere` on a `2dsphere` index). The map view loads the incidents in its visible area.
 
 ### FR-5: Real-Time Event Dispatch (Sprint 5)
 
 - Emit WebSocket events on incident creation/updates to connected clients.
+- Implemented: `incident:created`, `incident:updated`, `incident:deleted`, `incident:assigned` (see `docs/05-api.md` §9).
 
 ---
 

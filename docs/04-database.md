@@ -27,7 +27,7 @@ interface IUser {
 }
 ```
 
-### Incident Entity (Sprint 3.1 – 3.6) — collection `incidents`
+### Incident Entity (Sprints 3.1 – 6.1) — collection `incidents`
 
 ```typescript
 interface IIncident {
@@ -41,19 +41,34 @@ interface IIncident {
   status: 'open' | 'in_progress' | 'resolved';
   createdBy: mongoose.Types.ObjectId;
   assignedTo: mongoose.Types.ObjectId | null;
-  // Audit trail, appended atomically with each assignment or status change
+  // GeoJSON point derived from longitude / latitude (never exposed by the API)
+  location: { type: 'Point'; coordinates: [number, number] };
+  // Audit trail, appended atomically with each assignment, status change or edit
   history: {
-    action: 'assigned' | 'status_changed';
+    action: 'assigned' | 'status_changed' | 'updated';
     actor: mongoose.Types.ObjectId;
     fromStatus?: string | null;
     toStatus?: string | null;
     assignee?: mongoose.Types.ObjectId | null;
+    fields?: string[]; // `updated` entries: the fields whose value changed
     at: Date;
+  }[];
+  // Photo metadata (max 5); bytes live in UPLOADS_DIR as `<id><ext>`
+  attachments: {
+    id: string; // random UUID
+    contentType: 'image/jpeg' | 'image/png' | 'image/webp';
+    size: number;
+    uploadedBy: mongoose.Types.ObjectId;
+    uploadedAt: Date;
   }[];
   createdAt: Date;
   updatedAt: Date;
 }
 ```
+
+**Indexes:** `category`, `severity`, `status`, `createdBy`, `assignedTo`, `createdAt`, `{ status, createdAt }` (feeds), `{ location: '2dsphere' }` (radius queries), `{ latitude, longitude }` (map bounding boxes).
+
+**Migration:** documents created before `location` existed get it from a one-off, idempotent pipeline update (`server.ts`, on the first database connection).
 
 ### Refresh Token Entity (Sprint 5.1) — collection `refresh_tokens`
 

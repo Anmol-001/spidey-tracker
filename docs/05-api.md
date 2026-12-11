@@ -469,6 +469,8 @@ The script sets `role: admin` and `isActive: true`, and exits non-zero if the da
   - `status` (optional): Filter by incident status (`open`, `in_progress`, `resolved`).
   - `assignedTo` (optional): Filter by assigned responder's user ID (24-hex ObjectId). Responders use their own ID to list their workload.
   - `createdBy` (optional): Filter by reporter's user ID (24-hex ObjectId), e.g. a citizen's own reports.
+  - `bbox` (optional): Map viewport `minLng,minLat,maxLng,maxLat` (e.g. `-74.1,40.6,-73.9,40.8`). `minLng > maxLng` means the box crosses the antimeridian. The web client's map view sends the visible area.
+  - `lat`, `lng`, `radiusKm` (optional, all three together): incidents within `radiusKm` (0 < r ≤ 20000) of the point, measured on the sphere (`$geoWithin` / `$centerSphere` on the `2dsphere`-indexed `location`).
   - _Note_: Filters combine using logical `AND`. Unknown query parameters are strictly rejected.
 - **Sorting**: Newest first by `createdAt: -1`, with `_id: -1` as deterministic tie-breaker.
 - **Success Response `200 OK`**:
@@ -557,6 +559,7 @@ The script sets `role: admin` and `isActive: true`, and exits non-zero if the da
     "createdBy": "66b1a2c3d4e5f6a7b8c9d0e1",
     "assignedTo": null,
     "history": [],
+    "attachments": [],
     "users": {
       "66b1a2c3d4e5f6a7b8c9d0e1": {
         "id": "66b1a2c3d4e5f6a7b8c9d0e1",
@@ -570,7 +573,7 @@ The script sets `role: admin` and `isActive: true`, and exits non-zero if the da
 }
 ```
 
-- **Note**: The detail response includes the incident's `history` audit trail (see 6.4/6.5) and a `users` map with the public identity (`id`, `username`, `role` — never email) of every user referenced by `createdBy`, `assignedTo` and the history. List responses (6.2) include neither. Assign (6.4) and status (6.5) responses return the same detail shape.
+- **Note**: The detail response includes the incident's `history` audit trail (see 6.4, 6.5 and 6.7; `updated` entries list the changed `fields`), its photo `attachments` (6.9) and a `users` map with the public identity (`id`, `username`, `role` — never email) of every user referenced by `createdBy`, `assignedTo`, the history and the attachments. List responses (6.2) include none of these. Every mutation (6.4, 6.5, 6.7, 6.9) returns the same detail shape.
 - **Error Responses**:
   - `400 Bad Request`: Malformed `id` parameter (invalid 24-character hexadecimal format).
 
@@ -694,6 +697,124 @@ Any other transition (including same-status) is rejected with `409`.
 
 ---
 
+### 6.6 Incident Statistics (Dashboard)
+
+- **Method**: `GET`
+- **Route**: `/api/v1/incidents/stats`
+- **Purpose**: Aggregate counts for the dashboard. All counts cover every incident.
+- **Authentication**: Required. **Role**: `responder`, `admin`.
+- **Query Parameters** (strict):
+  - `tz` (optional): IANA time zone used to bucket `daily` into calendar days (default: `UTC`), e.g. `Asia/Kolkata`. The web client sends the browser's zone.
+- **Success Response `200 OK`** (message `Incident statistics retrieved successfully`):
+
+```json
+{
+  "total": 6,
+  "byStatus": { "open": 2, "in_progress": 2, "resolved": 2 },
+  "bySeverity": { "low": 1, "medium": 3, "high": 1, "critical": 1 },
+  "byCategory": {
+    "crime": 0,
+    "fire": 2,
+    "accident": 0,
+    "medical": 1,
+    "natural_disaster": 0,
+    "other": 3
+  },
+  "unassigned": 1,
+  "daily": [
+    { "date": "2026-11-28", "reported": 0 },
+    { "date": "2026-12-11", "reported": 2 }
+  ],
+  "workload": [
+    { "id": "6650f0c2e4b0a1a2b3c4d5e6", "username": "peter", "active": 2, "resolved": 1 }
+  ]
+}
+```
+
+- **Fields**:
+  - `byStatus` / `bySeverity` / `byCategory`: every enum value is present (zero when unused).
+  - `unassigned`: unresolved incidents (`open` or `in_progress`) with no assignee.
+  - `daily`: exactly 14 consecutive days ending today (in `tz`), oldest first, zero-filled. (Example shortened.)
+  - `workload`: every active responder plus anyone still holding incidents (e.g. a deactivated responder), sorted by `active` descending then username. `active` counts assigned `open` / `in_progress` incidents; `resolved` counts resolved incidents they hold. Only `id` and `username` are exposed.
+- **Error Responses**:
+  - `400 BAD_REQUEST`: Unknown time zone or unknown query parameters.
+  - `401 UNAUTHORIZED`: Missing or invalid token.
+  - `403 FORBIDDEN`: Citizen caller.
+
+---
+
+### 6.7 Edit Incident
+
+- **Method**: `PATCH`
+- **Route**: `/api/v1/incidents/:id`
+- **Purpose**: Edit an incident's report or triage it.
+- **Authentication**: Required. Which fields a caller may change depends on who they are:
+
+| Caller                          | Fields                                                                 |
+| ------------------------------- | ---------------------------------------------------------------------- |
+| Reporter, while `status: open`  | `title`, `description`, `category`, `address`, `latitude`, `longitude` |
+| The assigned responder (triage) | `severity`, `category`                                                 |
+| Admin                           | all of the above                                                       |
+
+- **Request Body** (strict, at least one field; same rules as 6.1, plus `severity`). An empty `address` clears it.
+
+```json
+{
+  "severity": "critical",
+  "category": "fire"
+}
+```
+
+- **Audit**: one `history` entry (`action: "updated"`, `fields: [...]`, `actor`, `at`) listing only the fields whose value changed. A request that changes nothing writes nothing.
+- **Concurrency**: applied only if `status` and `assignedTo` are unchanged since they were read (`409 CONFLICT` otherwise).
+- **Success Response `200 OK`**: Incident detail DTO with message `Incident updated successfully`; emits `incident:updated`.
+- **Error Responses**:
+  - `400 BAD_REQUEST`: Empty body, unknown fields (e.g. `status`, which has its own endpoint), invalid values.
+  - `401 UNAUTHORIZED`: Missing or invalid token.
+  - `403 FORBIDDEN`: `You cannot change: severity` (lists the fields), or `Reports can only be edited while the incident is open`.
+  - `404 NOT_FOUND`: Incident not found.
+  - `409 CONFLICT`: Concurrent modification.
+
+---
+
+### 6.8 Delete Incident (Moderation)
+
+- **Method**: `DELETE`
+- **Route**: `/api/v1/incidents/:id`
+- **Authentication**: Required. **Role**: `admin`.
+- **Behaviour**: Permanently deletes the incident and its stored photos.
+- **Success Response**: `204 No Content`; emits `incident:deleted` with `{ "id": "<incidentId>" }`.
+- **Error Responses**: `401`, `403` (not an admin), `404` (not found).
+
+---
+
+### 6.9 Photo Attachments
+
+Up to **5** photos per incident, **5 MB** each, JPEG, PNG or WebP. Files are stored under `UPLOADS_DIR` (see `docs/08-deployment.md`); MongoDB keeps their metadata in `incident.attachments`:
+
+```json
+{
+  "id": "3f0d1c8e-2a4b-4c6d-9e8f-0a1b2c3d4e5f",
+  "contentType": "image/jpeg",
+  "size": 482113,
+  "uploadedBy": "66b1a2c3d4e5f6a7b8c9d0e1",
+  "uploadedAt": "2026-12-11T10:00:00.000Z"
+}
+```
+
+| Method   | Route                                             | Who                                 | Success               |
+| -------- | ------------------------------------------------- | ----------------------------------- | --------------------- |
+| `POST`   | `/api/v1/incidents/:id/attachments`               | Reporter, assigned responder, admin | `201` incident detail |
+| `GET`    | `/api/v1/incidents/:id/attachments/:attachmentId` | Any authenticated user              | `200` the image bytes |
+| `DELETE` | `/api/v1/incidents/:id/attachments/:attachmentId` | Uploader, admin                     | `200` incident detail |
+
+- **Upload**: the request body is the raw image with `Content-Type: image/jpeg`, `image/png` or `image/webp` (no multipart). The server identifies the format from the file's magic bytes, never from the header, and stores it under a random UUID. The web client re-encodes photos to JPEG (max 2048 px) before uploading, which removes EXIF metadata such as GPS position.
+- **Download**: requires the Bearer token (the web client fetches it as a blob). Responses carry the stored `Content-Type` and `Cache-Control: private, max-age=31536000, immutable` (an attachment ID never changes content).
+- **Errors**: `400` malformed IDs; `401`; `403` (not allowed to add / remove); `404` incident or photo not found; `409 CONFLICT` `An incident can have at most 5 photos`; `413 PAYLOAD_TOO_LARGE` over 5 MB; `415 UNSUPPORTED_MEDIA_TYPE` when the body is not a JPEG, PNG or WebP image.
+- Upload and removal emit `incident:updated`.
+
+---
+
 ## 7. Role-Based Access Control (RBAC)
 
 Role-based authorization is enforced declaratively across protected routes via the `authorizeRoles(...allowedRoles)` middleware factory.
@@ -746,7 +867,7 @@ Endpoints are protected against brute-force attacks and abuse using standard rat
 
 ### 8.3 Request Body Limit
 
-Global request body parsing limit is strictly capped at **1MB** (`1mb`) for JSON and URL-encoded payloads, mitigating Denial of Service (DoS) memory exhaustion. Payloads exceeding this size are rejected with HTTP `413 Payload Too Large`.
+Global request body parsing limit is strictly capped at **1MB** (`1mb`) for JSON and URL-encoded payloads, mitigating Denial of Service (DoS) memory exhaustion. Photo uploads (6.9) are parsed by their own route, after authentication, with a **5MB** limit. Payloads exceeding the limit are rejected with HTTP `413 Payload Too Large` (`Request entity too large. Maximum size is 1MB.` / `5MB.`).
 
 ### 8.4 Canonical User Profile vs Authentication Probe
 
@@ -772,7 +893,8 @@ Global request body parsing limit is strictly capped at **1MB** (`1mb`) for JSON
 | Event               | Audience                    | Payload                           | Emitted after                            |
 | :------------------ | :-------------------------- | :-------------------------------- | :--------------------------------------- |
 | `incident:created`  | All authenticated sockets   | Incident summary (6.2 item shape) | `POST /incidents`                        |
-| `incident:updated`  | All authenticated sockets   | Incident summary                  | `PATCH /incidents/:id/assign`, `/status` |
+| `incident:updated`  | All authenticated sockets   | Incident summary                  | Assign, status, edit, photo add / remove |
+| `incident:deleted`  | All authenticated sockets   | `{ "id": "<incidentId>" }`        | `DELETE /incidents/:id`                  |
 | `incident:assigned` | The assigned responder only | Incident summary                  | `PATCH /incidents/:id/assign`            |
 
-Payloads never include `history` or `users`; clients refetch the detail endpoint when they need them. Events are emitted only after the database write succeeds.
+Payloads never include `history`, `attachments` or `users`; clients refetch the detail endpoint when they need them. Events are emitted only after the database write succeeds.
