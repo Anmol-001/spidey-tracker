@@ -21,6 +21,8 @@ services:
         condition: service_healthy
     ports:
       - '5000:5000'
+    volumes:
+      - uploads:/app/uploads
     environment:
       MONGODB_URI: mongodb://mongo:27017/spidey_tracker
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET (32+ random characters)}
@@ -29,3 +31,4 @@ services:
 
 volumes:
   mongo-data:
+  uploads:

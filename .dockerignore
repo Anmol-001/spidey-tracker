@@ -1,6 +1,11 @@
 **/node_modules
 **/dist
 **/coverage
+**/uploads
+e2e
+playwright.config.ts
+test-results
+playwright-report
 **/.env
 **/.env.*
 !**/.env.example
