@@ -1,14 +1,28 @@
 import http from 'http';
+import mongoose from 'mongoose';
 import { app } from './app.js';
 import { config } from './shared/config/config.js';
 import { logger } from './shared/config/logger.js';
 import { database } from './shared/config/database.js';
 import { socketManager } from './shared/socket/socket.server.js';
+import { Incident } from './modules/incident/incident.model.js';
 
 const httpServer = http.createServer(app);
 
 // Initialize WebSocket gateway
 socketManager.initialize(httpServer);
+
+// Incidents saved before the GeoJSON `location` field existed get it once, so radius queries
+// include them. Idempotent: later starts match nothing.
+mongoose.connection.once('open', () => {
+  Incident.updateMany(
+    { location: { $exists: false } },
+    [{ $set: { location: { type: 'Point', coordinates: ['$longitude', '$latitude'] } } }],
+    { updatePipeline: true },
+  )
+    .exec()
+    .catch((error: unknown) => logger.error('❌ Incident location backfill failed:', error));
+});
 
 async function startServer(): Promise<void> {
   try {

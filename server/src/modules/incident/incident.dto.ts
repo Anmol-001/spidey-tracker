@@ -1,4 +1,5 @@
 import {
+  AttachmentType,
   IncidentCategory,
   IncidentHistoryAction,
   IncidentSeverity,
@@ -47,7 +48,20 @@ export interface IncidentHistoryEntryDto {
   fromStatus: IncidentStatus | null;
   toStatus: IncidentStatus | null;
   assignee: string | null;
+  /** Fields changed by an `updated` entry (empty for other actions) */
+  fields: string[];
   at: string;
+}
+
+/**
+ * Photo metadata; the image itself is served by GET /incidents/:id/attachments/:attachmentId
+ */
+export interface IncidentAttachmentDto {
+  id: string;
+  contentType: AttachmentType;
+  size: number;
+  uploadedBy: string;
+  uploadedAt: string;
 }
 
 /**
@@ -55,6 +69,7 @@ export interface IncidentHistoryEntryDto {
  */
 export interface IncidentDetailResponseDto extends IncidentResponseDto {
   history: IncidentHistoryEntryDto[];
+  attachments: IncidentAttachmentDto[];
   /** Public identity (username, role) of every user referenced by the incident, keyed by ID */
   users: Record<string, IncidentUserSummaryDto>;
 }
@@ -101,4 +116,20 @@ export interface IncidentQueryDto {
 export interface PaginatedIncidentsResponseDto {
   items: IncidentResponseDto[];
   pagination: PaginationMetaDto;
+}
+
+/**
+ * Data Transfer Object for dashboard statistics (all counts cover every incident)
+ */
+export interface IncidentStatsResponseDto {
+  total: number;
+  byStatus: Record<IncidentStatus, number>;
+  bySeverity: Record<IncidentSeverity, number>;
+  byCategory: Record<IncidentCategory, number>;
+  /** Unresolved incidents nobody is assigned to */
+  unassigned: number;
+  /** Incidents reported per calendar day (in the requested time zone), oldest first, 14 days */
+  daily: { date: string; reported: number }[];
+  /** Active responders plus anyone holding incidents, busiest first */
+  workload: { id: string; username: string; active: number; resolved: number }[];
 }

@@ -18,12 +18,13 @@ export function createApp(): Express {
   // Client IPs for rate limiting when running behind N reverse proxies (0 = trust none)
   app.set('trust proxy', config.trustProxy);
 
-  // Security Headers (CSP extended for OpenStreetMap tiles used by the client maps)
+  // Security Headers (CSP extended for OpenStreetMap tiles used by the client maps, and blob:
+  // URLs for incident photos, which the client downloads with its access token)
   app.use(
     helmet({
       contentSecurityPolicy: {
         directives: {
-          'img-src': ["'self'", 'data:', 'https://tile.openstreetmap.org'],
+          'img-src': ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
         },
       },
     }),

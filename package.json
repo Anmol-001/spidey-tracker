@@ -14,7 +14,7 @@
     "build": "npm run build --workspace=server && npm run build --workspace=client",
     "build:server": "npm run build --workspace=server",
     "build:client": "npm run build --workspace=client",
-    "type-check": "npm run type-check --workspace=server && npm run type-check --workspace=client",
+    "type-check": "npm run type-check --workspace=server && npm run type-check --workspace=client && tsc -p e2e",
     "lint": "npm run lint --workspace=server && npm run lint --workspace=client",
     "lint:fix": "npm run lint:fix --workspace=server && npm run lint:fix --workspace=client",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md,yml,yaml}\"",
@@ -23,9 +23,11 @@
     "test:watch": "npm run test:watch --workspace=server",
     "test:coverage": "npm run test:coverage --workspace=server",
     "prepare": "husky",
-    "test:client": "npm run test --workspace=client"
+    "test:client": "npm run test --workspace=client",
+    "test:e2e": "npm run build --workspace=server && npm run build --workspace=client -- --mode e2e && playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@typescript-eslint/eslint-plugin": "^8.20.0",
     "@typescript-eslint/parser": "^8.20.0",
     "concurrently": "^9.1.2",
@@ -56,5 +58,10 @@
   "license": "MIT",
   "overrides": {
     "ws": "^8.23.0"
+  },
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "8.2.6"
+    }
   }
 }

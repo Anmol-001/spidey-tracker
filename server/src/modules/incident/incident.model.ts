@@ -1,5 +1,6 @@
 import { Schema, model, models } from 'mongoose';
 import {
+  ATTACHMENT_TYPES,
   INCIDENT_STATUS,
   INCIDENT_CATEGORY,
   INCIDENT_SEVERITY,
@@ -80,6 +81,10 @@ const incidentSchema = new Schema<IIncidentDocument, IIncidentModel>(
       default: null,
       index: true,
     },
+    location: {
+      type: { type: String, enum: ['Point'] },
+      coordinates: { type: [Number], default: undefined },
+    },
     history: {
       type: [
         {
@@ -93,7 +98,21 @@ const incidentSchema = new Schema<IIncidentDocument, IIncidentModel>(
           fromStatus: { type: String, enum: [...Object.values(INCIDENT_STATUS), null] },
           toStatus: { type: String, enum: [...Object.values(INCIDENT_STATUS), null] },
           assignee: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+          fields: { type: [String], default: undefined },
           at: { type: Date, required: true },
+        },
+      ],
+      default: [],
+    },
+    attachments: {
+      type: [
+        {
+          _id: false,
+          id: { type: String, required: true },
+          contentType: { type: String, enum: Object.keys(ATTACHMENT_TYPES), required: true },
+          size: { type: Number, required: true },
+          uploadedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+          uploadedAt: { type: Date, required: true },
         },
       ],
       default: [],
@@ -117,6 +136,17 @@ incidentSchema.index({ createdAt: -1 });
 
 // Compound index for feed filtering and ordering
 incidentSchema.index({ status: 1, createdAt: -1 });
+
+// Radius queries ($geoWithin on location) and map bounding boxes (latitude / longitude ranges)
+incidentSchema.index({ location: '2dsphere' });
+incidentSchema.index({ latitude: 1, longitude: 1 });
+
+// Creates and saves derive the point from the coordinates; updates set both together
+incidentSchema.pre('validate', function () {
+  if (typeof this.latitude === 'number' && typeof this.longitude === 'number') {
+    this.location = { type: 'Point', coordinates: [this.longitude, this.latitude] };
+  }
+});
 
 export const Incident =
   (models['Incident'] as IIncidentModel) ||

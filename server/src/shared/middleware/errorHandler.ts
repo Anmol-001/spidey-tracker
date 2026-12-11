@@ -32,7 +32,9 @@ export const errorHandler: ErrorRequestHandler = (
       ('type' in err && (err as { type?: string }).type === 'entity.too.large'))
   ) {
     statusCode = 413;
-    message = 'Request entity too large. Maximum size is 1MB.';
+    // body-parser reports the limit of the parser that rejected the body (JSON 1MB, photos 5MB)
+    const limit = 'limit' in err && typeof err.limit === 'number' ? err.limit : 1024 * 1024;
+    message = `Request entity too large. Maximum size is ${Math.round(limit / 1024 / 1024)}MB.`;
     code = 'PAYLOAD_TOO_LARGE';
   } else if (err instanceof Error) {
     message = config.isProduction ? 'Internal server error' : err.message;

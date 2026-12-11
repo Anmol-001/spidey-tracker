@@ -1,4 +1,4 @@
-import { FilterQuery, Types } from 'mongoose';
+import { QueryFilter, Types } from 'mongoose';
 import { User } from './user.model.js';
 import { RefreshToken } from '../auth/refreshToken.model.js';
 import { socketManager } from '../../shared/socket/socket.server.js';
@@ -44,7 +44,7 @@ export class UserService {
   public async listUsers(
     query: UserQueryInput,
   ): Promise<{ items: UserResponseDto[]; pagination: PaginationMetaDto }> {
-    const filter: FilterQuery<IUserDocument> = {};
+    const filter: QueryFilter<IUserDocument> = {};
 
     if (query.role) {
       filter.role = query.role;
@@ -101,7 +101,7 @@ export class UserService {
     const user = await User.findByIdAndUpdate(
       id,
       { $set: input },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     )
       .select(USER_PUBLIC_FIELDS)
       .lean()
@@ -132,7 +132,7 @@ export class UserService {
     const user = await User.findOneAndUpdate(
       { email: email.trim().toLowerCase() },
       { $set: { role: USER_ROLES.ADMIN, isActive: true } },
-      { new: true },
+      { returnDocument: 'after' },
     )
       .select(USER_PUBLIC_FIELDS)
       .lean()

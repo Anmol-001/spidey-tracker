@@ -1,14 +1,18 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { incidentController } from './incident.controller.js';
 import { authenticateUser } from '../../shared/middleware/auth.middleware.js';
 import { authorizeRoles } from '../../shared/middleware/role.middleware.js';
 import { validateRequest } from '../../shared/middleware/validate.js';
 import { USER_ROLES } from '../user/user.types.js';
+import { ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES } from './incident.constants.js';
 import {
   assignIncidentSchema,
+  attachmentParamSchema,
   createIncidentSchema,
   incidentIdParamSchema,
   incidentQuerySchema,
+  incidentStatsQuerySchema,
+  updateIncidentSchema,
   updateIncidentStatusSchema,
 } from './incident.validation.js';
 
@@ -40,6 +44,22 @@ router.get(
     query: incidentQuerySchema,
   }),
   incidentController.getIncidents,
+);
+
+/**
+ * @route GET /api/v1/incidents/stats
+ * @desc Dashboard statistics: counts, reports per day, responder workload
+ * @access Protected (responder, admin)
+ * Registered before /:id so "stats" is not parsed as an incident ID.
+ */
+router.get(
+  '/stats',
+  authenticateUser,
+  authorizeRoles(USER_ROLES.RESPONDER, USER_ROLES.ADMIN),
+  validateRequest({
+    query: incidentStatsQuerySchema,
+  }),
+  incidentController.getIncidentStats,
 );
 
 /**
@@ -86,6 +106,80 @@ router.patch(
     body: updateIncidentStatusSchema,
   }),
   incidentController.updateIncidentStatus,
+);
+
+/**
+ * @route PATCH /api/v1/incidents/:id
+ * @desc Edit incident fields (reporter while open; assigned responder triage; admin anything)
+ * @access Protected (field-level rules in IncidentService.updateIncident)
+ */
+router.patch(
+  '/:id',
+  authenticateUser,
+  validateRequest({
+    params: incidentIdParamSchema,
+    body: updateIncidentSchema,
+  }),
+  incidentController.updateIncident,
+);
+
+/**
+ * @route DELETE /api/v1/incidents/:id
+ * @desc Permanently delete an incident and its photos (moderation)
+ * @access Protected (admin)
+ */
+router.delete(
+  '/:id',
+  authenticateUser,
+  authorizeRoles(USER_ROLES.ADMIN),
+  validateRequest({
+    params: incidentIdParamSchema,
+  }),
+  incidentController.deleteIncident,
+);
+
+/**
+ * @route POST /api/v1/incidents/:id/attachments
+ * @desc Attach a photo (raw JPEG / PNG / WebP body, max 5 MB, max 5 per incident)
+ * @access Protected (reporter, assigned responder, admin)
+ */
+router.post(
+  '/:id/attachments',
+  authenticateUser,
+  validateRequest({
+    params: incidentIdParamSchema,
+  }),
+  // Parsed after authentication so anonymous requests never buffer an upload
+  express.raw({ type: Object.keys(ATTACHMENT_TYPES), limit: MAX_ATTACHMENT_BYTES }),
+  incidentController.addAttachment,
+);
+
+/**
+ * @route GET /api/v1/incidents/:id/attachments/:attachmentId
+ * @desc Download a photo
+ * @access Protected (All authenticated users)
+ */
+router.get(
+  '/:id/attachments/:attachmentId',
+  authenticateUser,
+  validateRequest({
+    params: attachmentParamSchema,
+  }),
+  incidentController.getAttachment,
+);
+
+/**
+ * @route DELETE /api/v1/incidents/:id/attachments/:attachmentId
+ * @desc Remove a photo
+ * @access Protected (uploader, admin)
+ */
+router.delete(
+  '/:id/attachments/:attachmentId',
+  authenticateUser,
+  validateRequest({
+    params: attachmentParamSchema,
+  }),
+  incidentController.deleteAttachment,
 );
 
 export const incidentRouter = router;

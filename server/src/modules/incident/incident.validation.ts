@@ -8,6 +8,14 @@ import { requiredError } from '../../shared/utils/validation.util.js';
  */
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
 
+/** Four comma-separated decimal numbers */
+const BBOX_REGEX = /^-?\d+(\.\d+)?(,-?\d+(\.\d+)?){3}$/;
+
+const severitySchema = z.enum(
+  Object.values(INCIDENT_SEVERITY) as [IncidentSeverity, ...IncidentSeverity[]],
+  { error: 'Invalid incident severity' },
+);
+
 /**
  * Validation schema for creating a new incident (POST /incidents)
  * Strict mode prevents unwanted properties like status, severity, createdBy, assignedTo.
@@ -74,8 +82,51 @@ export const incidentQuerySchema = z
       .optional(),
     assignedTo: z.string().trim().regex(OBJECT_ID_REGEX, 'Invalid assignedTo user ID').optional(),
     createdBy: z.string().trim().regex(OBJECT_ID_REGEX, 'Invalid createdBy user ID').optional(),
+    // Map viewport: "minLng,minLat,maxLng,maxLat"; minLng > maxLng crosses the antimeridian
+    bbox: z
+      .string()
+      .trim()
+      .regex(BBOX_REGEX, 'bbox must be "minLng,minLat,maxLng,maxLat"')
+      .transform((value) => value.split(',').map(Number) as [number, number, number, number])
+      .refine(
+        ([minLng, minLat, maxLng, maxLat]) =>
+          Math.abs(minLng) <= 180 && Math.abs(maxLng) <= 180 && minLat >= -90 && maxLat <= 90,
+        'bbox coordinates are out of range',
+      )
+      .refine(([, minLat, , maxLat]) => minLat <= maxLat, 'bbox minLat cannot exceed maxLat')
+      .optional(),
+    // Radius search: lat, lng and radiusKm together
+    lat: z.coerce
+      .number({ error: 'lat must be a number' })
+      .min(-90, 'lat must be between -90 and 90')
+      .max(90, 'lat must be between -90 and 90')
+      .optional(),
+    lng: z.coerce
+      .number({ error: 'lng must be a number' })
+      .min(-180, 'lng must be between -180 and 180')
+      .max(180, 'lng must be between -180 and 180')
+      .optional(),
+    radiusKm: z.coerce
+      .number({ error: 'radiusKm must be a number' })
+      .positive('radiusKm must be positive')
+      .max(20000, 'radiusKm cannot exceed 20000')
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((q) => [q.lat, q.lng, q.radiusKm].filter((v) => v === undefined).length % 3 === 0, {
+    error: 'lat, lng and radiusKm must be given together',
+    path: ['radiusKm'],
+  });
+
+/**
+ * Validation schema for editing an incident (PATCH /incidents/:id).
+ * Which fields a caller may change depends on their role (see IncidentService.updateIncident).
+ */
+export const updateIncidentSchema = createIncidentSchema
+  .partial()
+  .extend({ severity: severitySchema.optional() })
+  .strict()
+  .refine((body) => Object.keys(body).length > 0, 'Provide at least one field to update');
 
 /**
  * Validation schema for assigning an incident (PATCH /incidents/:id/assign)
@@ -103,14 +154,46 @@ export const updateIncidentStatusSchema = z
 /**
  * Validation schema for incident ID route parameters (GET /incidents/:id)
  */
-export const incidentIdParamSchema = z
+const incidentIdSchema = z
+  .string(requiredError('Incident ID is required'))
+  .trim()
+  .regex(OBJECT_ID_REGEX, 'Invalid incident ID format');
+
+export const incidentIdParamSchema = z.object({ id: incidentIdSchema }).strict();
+
+/**
+ * Validation schema for attachment routes (/incidents/:id/attachments/:attachmentId)
+ */
+export const attachmentParamSchema = z
   .object({
-    id: z
-      .string(requiredError('Incident ID is required'))
+    id: incidentIdSchema,
+    attachmentId: z.uuid({ error: 'Invalid attachment ID format' }),
+  })
+  .strict();
+
+/**
+ * Validation schema for dashboard statistics (GET /incidents/stats)
+ * `tz` is the IANA time zone used to bucket incidents into calendar days.
+ */
+export const incidentStatsQuerySchema = z
+  .object({
+    tz: z
+      .string()
       .trim()
-      .regex(OBJECT_ID_REGEX, 'Invalid incident ID format'),
+      .max(64)
+      .refine((tz) => {
+        try {
+          new Intl.DateTimeFormat('en-US', { timeZone: tz });
+          return true;
+        } catch {
+          return false;
+        }
+      }, 'Invalid time zone')
+      .default('UTC'),
   })
   .strict();
 
 export type IncidentQueryInput = z.infer<typeof incidentQuerySchema>;
+export type IncidentStatsQueryInput = z.infer<typeof incidentStatsQuerySchema>;
 export type IncidentIdParamInput = z.infer<typeof incidentIdParamSchema>;
+export type UpdateIncidentInput = z.infer<typeof updateIncidentSchema>;

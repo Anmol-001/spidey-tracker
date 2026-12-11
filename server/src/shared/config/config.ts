@@ -1,3 +1,4 @@
+import path from 'path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 import { requiredError } from '../utils/validation.util.js';
@@ -21,6 +22,8 @@ export const envSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).default(0),
     // When set, the server also serves the built client SPA from this directory
     CLIENT_DIST_DIR: z.string().optional(),
+    // Incident photos are stored here (mount a volume in Docker); relative to the working directory
+    UPLOADS_DIR: z.string().min(1).default('uploads'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -62,6 +65,7 @@ export const config = {
   jwtAccessExpiresIn: parsedEnv.data.JWT_ACCESS_EXPIRES_IN,
   trustProxy: parsedEnv.data.TRUST_PROXY,
   clientDistDir: parsedEnv.data.CLIENT_DIST_DIR,
+  uploadsDir: path.resolve(parsedEnv.data.UPLOADS_DIR),
 } as const;
 
 export type Config = typeof config;

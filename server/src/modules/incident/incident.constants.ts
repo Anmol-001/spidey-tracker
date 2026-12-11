@@ -35,7 +35,20 @@ export const INCIDENT_CATEGORY = {
 export const INCIDENT_HISTORY_ACTION = {
   ASSIGNED: 'assigned',
   STATUS_CHANGED: 'status_changed',
+  UPDATED: 'updated',
 } as const;
+
+/**
+ * Photo attachments: accepted content types and the file extension each is stored with
+ */
+export const ATTACHMENT_TYPES = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+} as const;
+
+export const MAX_ATTACHMENTS = 5;
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
 /**
  * Allowed status transitions. Any transition not listed is rejected.

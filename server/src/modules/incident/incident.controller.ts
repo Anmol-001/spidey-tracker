@@ -1,7 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { incidentService } from './incident.service.js';
 import { successResponse } from '../../shared/utils/apiResponse.js';
-import { IncidentQueryInput } from './incident.validation.js';
+import { ApiError } from '../../shared/utils/apiError.js';
+import { IncidentQueryInput, IncidentStatsQueryInput } from './incident.validation.js';
 import { getValidatedQuery } from '../../shared/middleware/validate.js';
 
 /**
@@ -40,6 +41,27 @@ export class IncidentController {
       const query = getValidatedQuery<IncidentQueryInput>(res);
       const result = await incidentService.getIncidents(query);
       res.status(200).json(successResponse('Incidents retrieved successfully', result));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * Handles dashboard statistics request (responders and admins)
+   *
+   * @param _req - Express Request containing the validated time zone query
+   * @param res - Express Response returning HTTP 200 OK with incident statistics
+   * @param next - Express NextFunction for forwarding unhandled errors
+   */
+  public getIncidentStats = async (
+    _req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const query = getValidatedQuery<IncidentStatsQueryInput>(res);
+      const stats = await incidentService.getIncidentStats(query);
+      res.status(200).json(successResponse('Incident statistics retrieved successfully', stats));
     } catch (error) {
       next(error);
     }
@@ -108,6 +130,125 @@ export class IncidentController {
         req.user!,
       );
       res.status(200).json(successResponse('Incident status updated successfully', incident));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * Handles incident edits (field permissions depend on the caller, see IncidentService)
+   *
+   * @param req - Express Request containing validated ID param and changed fields
+   * @param res - Express Response returning HTTP 200 OK with updated incident detail DTO
+   * @param next - Express NextFunction for forwarding unhandled errors
+   */
+  public updateIncident = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const incident = await incidentService.updateIncident(
+        req.params['id'] as string,
+        req.body,
+        req.user!,
+      );
+      res.status(200).json(successResponse('Incident updated successfully', incident));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * Handles incident deletion (admin moderation)
+   *
+   * @param req - Express Request containing validated ID param
+   * @param res - Express Response returning HTTP 204 No Content
+   * @param next - Express NextFunction for forwarding unhandled errors
+   */
+  public deleteIncident = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      await incidentService.deleteIncident(req.params['id'] as string);
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * Handles photo upload; the body is the raw image (Content-Type image/jpeg, png or webp)
+   *
+   * @param req - Express Request containing validated ID param and raw image body
+   * @param res - Express Response returning HTTP 201 Created with updated incident detail DTO
+   * @param next - Express NextFunction for forwarding unhandled errors
+   */
+  public addAttachment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      // express.raw only yields a Buffer for the accepted image types
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        throw new ApiError(
+          415,
+          'Send the photo as the request body with Content-Type image/jpeg, image/png or image/webp',
+          'UNSUPPORTED_MEDIA_TYPE',
+        );
+      }
+      const incident = await incidentService.addAttachment(
+        req.params['id'] as string,
+        req.body,
+        req.user!,
+      );
+      res.status(201).json(successResponse('Photo added successfully', incident));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * Streams a stored photo
+   *
+   * @param req - Express Request containing validated incident and attachment IDs
+   * @param res - Express Response streaming the image (cacheable: attachment IDs never change)
+   * @param next - Express NextFunction for forwarding unhandled errors
+   */
+  public getAttachment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { filePath, contentType } = await incidentService.getAttachment(
+        req.params['id'] as string,
+        req.params['attachmentId'] as string,
+      );
+      res.type(contentType);
+      res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+      res.sendFile(filePath, (error) => {
+        if (error && !res.headersSent) next(ApiError.notFound('Attachment not found'));
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * Handles photo removal (uploader or admin)
+   *
+   * @param req - Express Request containing validated incident and attachment IDs
+   * @param res - Express Response returning HTTP 200 OK with updated incident detail DTO
+   * @param next - Express NextFunction for forwarding unhandled errors
+   */
+  public deleteAttachment = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const incident = await incidentService.deleteAttachment(
+        req.params['id'] as string,
+        req.params['attachmentId'] as string,
+        req.user!,
+      );
+      res.status(200).json(successResponse('Photo removed successfully', incident));
     } catch (error) {
       next(error);
     }

@@ -1,4 +1,7 @@
-import { FilterQuery, Types } from 'mongoose';
+import { randomUUID } from 'crypto';
+import fs from 'fs/promises';
+import path from 'path';
+import { QueryFilter, Types } from 'mongoose';
 import { Incident } from './incident.model.js';
 import { incidentEvents } from './incident.events.js';
 import {
@@ -6,25 +9,81 @@ import {
   CreateIncidentDto,
   IncidentDetailResponseDto,
   IncidentResponseDto,
+  IncidentStatsResponseDto,
   PaginatedIncidentsResponseDto,
   UpdateIncidentStatusDto,
 } from './incident.dto.js';
 import {
+  ATTACHMENT_TYPES,
+  INCIDENT_CATEGORY,
   INCIDENT_STATUS,
   INCIDENT_SEVERITY,
   INCIDENT_HISTORY_ACTION,
   INCIDENT_STATUS_TRANSITIONS,
+  MAX_ATTACHMENTS,
 } from './incident.constants.js';
-import { IIncident, IIncidentDocument } from './incident.types.js';
-import { IncidentQueryInput } from './incident.validation.js';
+import {
+  AttachmentType,
+  IIncident,
+  IIncidentAttachment,
+  IIncidentDocument,
+} from './incident.types.js';
+import {
+  IncidentQueryInput,
+  IncidentStatsQueryInput,
+  UpdateIncidentInput,
+} from './incident.validation.js';
 import { User } from '../user/user.model.js';
 import { USER_ROLES, UserRole } from '../user/user.types.js';
 import { ApiError } from '../../shared/utils/apiError.js';
 import { buildPaginationMeta } from '../../shared/utils/pagination.js';
+import { config } from '../../shared/config/config.js';
 
-type IncidentRecord = Omit<IIncident, 'history'> & {
+/** Mean Earth radius used by MongoDB to convert distances to radians ($centerSphere) */
+const EARTH_RADIUS_KM = 6378.1;
+
+/** Fields the reporter may edit while the incident is open; triage fields for the assignee */
+const REPORTER_FIELDS = ['title', 'description', 'category', 'address', 'latitude', 'longitude'];
+const TRIAGE_FIELDS = ['severity', 'category'];
+
+type Actor = { id: string; role: UserRole };
+
+/** Where an attachment's bytes live on disk (the ID is a server-generated UUID) */
+function attachmentFile(attachment: Pick<IIncidentAttachment, 'id' | 'contentType'>): string {
+  return path.join(config.uploadsDir, attachment.id + ATTACHMENT_TYPES[attachment.contentType]);
+}
+
+/** Identifies an image by its magic bytes; the client's Content-Type is not trusted */
+function detectImageType(file: Buffer): AttachmentType | null {
+  if (file.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return 'image/jpeg';
+  if (file.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return 'image/png';
+  }
+  if (
+    file.subarray(0, 4).toString('latin1') === 'RIFF' &&
+    file.subarray(8, 12).toString('latin1') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  return null;
+}
+
+/** Days covered by the dashboard's "reported per day" series */
+const STATS_DAYS = 14;
+
+type GroupCount = { _id: string; count: number };
+
+/** Counts per enum value, zero for values no incident has */
+function countBy<K extends string>(keys: K[], rows: GroupCount[]): Record<K, number> {
+  const counts = Object.fromEntries(keys.map((key) => [key, 0])) as Record<K, number>;
+  for (const row of rows) counts[row._id as K] = row.count;
+  return counts;
+}
+
+type IncidentRecord = Omit<IIncident, 'history' | 'attachments'> & {
   _id: Types.ObjectId;
   history?: IIncident['history'];
+  attachments?: IIncident['attachments'];
 };
 
 /**
@@ -62,7 +121,15 @@ async function toIncidentDetailResponseDto(
       fromStatus: entry.fromStatus ?? null,
       toStatus: entry.toStatus ?? null,
       assignee: entry.assignee ? entry.assignee.toString() : null,
+      fields: entry.fields ?? [],
       at: entry.at.toISOString(),
+    })),
+    attachments: (doc.attachments ?? []).map((a) => ({
+      id: a.id,
+      contentType: a.contentType,
+      size: a.size,
+      uploadedBy: a.uploadedBy.toString(),
+      uploadedAt: a.uploadedAt.toISOString(),
     })),
   };
 
@@ -72,6 +139,7 @@ async function toIncidentDetailResponseDto(
     ids.add(entry.actor);
     if (entry.assignee) ids.add(entry.assignee);
   }
+  for (const attachment of base.attachments) ids.add(attachment.uploadedBy);
 
   const users = await User.find({ _id: { $in: [...ids] } })
     .select('_id username role')
@@ -129,7 +197,7 @@ export class IncidentService {
    * @returns Paginated incident list with metadata
    */
   public async getIncidents(query: IncidentQueryInput): Promise<PaginatedIncidentsResponseDto> {
-    const filter: FilterQuery<IIncidentDocument> = {};
+    const filter: QueryFilter<IIncidentDocument> = {};
 
     if (query.status) {
       filter.status = query.status;
@@ -146,12 +214,28 @@ export class IncidentService {
     if (query.createdBy) {
       filter.createdBy = new Types.ObjectId(query.createdBy);
     }
+    if (query.bbox) {
+      const [minLng, minLat, maxLng, maxLat] = query.bbox;
+      filter.latitude = { $gte: minLat, $lte: maxLat };
+      if (minLng <= maxLng) {
+        filter.longitude = { $gte: minLng, $lte: maxLng };
+      } else {
+        filter.$or = [{ longitude: { $gte: minLng } }, { longitude: { $lte: maxLng } }];
+      }
+    }
+    if (query.lat !== undefined && query.lng !== undefined && query.radiusKm !== undefined) {
+      filter.location = {
+        $geoWithin: {
+          $centerSphere: [[query.lng, query.lat], query.radiusKm / EARTH_RADIUS_KM],
+        },
+      };
+    }
 
     const skip = (query.page - 1) * query.limit;
 
     const [docs, total] = await Promise.all([
       Incident.find(filter)
-        .select('-history')
+        .select('-history -attachments -location')
         .sort({ createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(query.limit)
@@ -181,6 +265,118 @@ export class IncidentService {
     }
 
     return await toIncidentDetailResponseDto(doc);
+  }
+
+  /**
+   * Aggregates dashboard statistics over all incidents
+   *
+   * @param query - Validated query holding the IANA time zone for day buckets
+   * @returns Counts by status / severity / category, daily reports and responder workload
+   */
+  public async getIncidentStats({
+    tz,
+  }: IncidentStatsQueryInput): Promise<IncidentStatsResponseDto> {
+    const now = new Date();
+    const today = Object.fromEntries(
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+      })
+        .formatToParts(now)
+        .map(({ type, value }) => [type, Number(value)]),
+    ) as Record<'year' | 'month' | 'day', number>;
+    // Calendar arithmetic on the local date (held as UTC) skips DST: each day appears once
+    const days = Array.from({ length: STATS_DAYS }, (_, i) =>
+      new Date(Date.UTC(today.year, today.month - 1, today.day - STATS_DAYS + 1 + i))
+        .toISOString()
+        .slice(0, 10),
+    );
+    // One spare day covers any UTC offset; buckets outside `days` are dropped below
+    const since = new Date(now.getTime() - (STATS_DAYS + 1) * 24 * 60 * 60 * 1000);
+
+    // shortcut: $facet scans every incident per call; precompute or cache past ~100k incidents
+    const [facets] = await Incident.aggregate<{
+      byStatus: GroupCount[];
+      bySeverity: GroupCount[];
+      byCategory: GroupCount[];
+      unassigned: { count: number }[];
+      daily: GroupCount[];
+      workload: { _id: Types.ObjectId; active: number; resolved: number }[];
+    }>([
+      {
+        $facet: {
+          byStatus: [{ $group: { _id: '$status', count: { $sum: 1 } } }],
+          bySeverity: [{ $group: { _id: '$severity', count: { $sum: 1 } } }],
+          byCategory: [{ $group: { _id: '$category', count: { $sum: 1 } } }],
+          unassigned: [
+            { $match: { status: { $ne: INCIDENT_STATUS.RESOLVED }, assignedTo: null } },
+            { $count: 'count' },
+          ],
+          daily: [
+            { $match: { createdAt: { $gte: since } } },
+            {
+              $group: {
+                _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: tz } },
+                count: { $sum: 1 },
+              },
+            },
+          ],
+          workload: [
+            { $match: { assignedTo: { $ne: null } } },
+            {
+              $group: {
+                _id: '$assignedTo',
+                active: {
+                  $sum: { $cond: [{ $eq: ['$status', INCIDENT_STATUS.RESOLVED] }, 0, 1] },
+                },
+                resolved: {
+                  $sum: { $cond: [{ $eq: ['$status', INCIDENT_STATUS.RESOLVED] }, 1, 0] },
+                },
+              },
+            },
+          ],
+        },
+      },
+    ]).exec();
+    // $facet always emits exactly one document, even for an empty collection
+    const { byStatus, bySeverity, byCategory, unassigned, daily, workload } = facets!;
+
+    // Idle active responders are listed too: dispatchers need to see who is free
+    const loads = new Map(workload.map((w) => [w._id.toString(), w]));
+    const users = await User.find({
+      $or: [
+        { role: USER_ROLES.RESPONDER, isActive: true },
+        { _id: { $in: workload.map((w) => w._id) } },
+      ],
+    })
+      .select('_id username')
+      .lean()
+      .exec();
+
+    const reported = new Map(daily.map((row) => [row._id, row.count]));
+    const statusCounts = countBy(Object.values(INCIDENT_STATUS), byStatus);
+
+    return {
+      total: Object.values(statusCounts).reduce((sum, n) => sum + n, 0),
+      byStatus: statusCounts,
+      bySeverity: countBy(Object.values(INCIDENT_SEVERITY), bySeverity),
+      byCategory: countBy(Object.values(INCIDENT_CATEGORY), byCategory),
+      unassigned: unassigned[0]?.count ?? 0,
+      daily: days.map((date) => ({ date, reported: reported.get(date) ?? 0 })),
+      workload: users
+        .map((u) => {
+          const load = loads.get(u._id.toString());
+          return {
+            id: u._id.toString(),
+            username: u.username,
+            active: load?.active ?? 0,
+            resolved: load?.resolved ?? 0,
+          };
+        })
+        .sort((a, b) => b.active - a.active || a.username.localeCompare(b.username)),
+    };
   }
 
   /**
@@ -219,7 +415,7 @@ export class IncidentService {
           },
         },
       },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     )
       .lean()
       .exec();
@@ -298,7 +494,7 @@ export class IncidentService {
           },
         },
       },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     )
       .lean()
       .exec();
@@ -314,6 +510,290 @@ export class IncidentService {
     const detail = await toIncidentDetailResponseDto(doc);
     incidentEvents.updated(detail);
     return detail;
+  }
+
+  /**
+   * Edits incident fields. Admins may change everything; the reporter may change the report
+   * (not severity) while it is open; the assigned responder may triage severity and category.
+   *
+   * @param id - Incident ID
+   * @param input - Validated, non-empty set of fields
+   * @param actor - Authenticated user identity performing the change
+   * @returns Updated IncidentDetailResponseDto
+   * @throws ApiError 403 if the actor may not change one of the fields
+   * @throws ApiError 404 if incident does not exist
+   * @throws ApiError 409 on concurrent modification
+   */
+  public async updateIncident(
+    id: string,
+    input: UpdateIncidentInput,
+    actor: Actor,
+  ): Promise<IncidentDetailResponseDto> {
+    const current = await Incident.findById(id).select('-history -attachments').lean().exec();
+
+    if (!current) {
+      throw ApiError.notFound('Incident not found');
+    }
+
+    const isAdmin = actor.role === USER_ROLES.ADMIN;
+    const isReporter = current.createdBy.toString() === actor.id;
+    const isAssignee =
+      actor.role === USER_ROLES.RESPONDER && current.assignedTo?.toString() === actor.id;
+    const allowed = new Set(
+      isAdmin
+        ? [...REPORTER_FIELDS, ...TRIAGE_FIELDS]
+        : [
+            ...(isReporter && current.status === INCIDENT_STATUS.OPEN ? REPORTER_FIELDS : []),
+            ...(isAssignee ? TRIAGE_FIELDS : []),
+          ],
+    );
+    const denied = Object.keys(input).filter((field) => !allowed.has(field));
+
+    if (denied.length > 0) {
+      throw ApiError.forbidden(
+        isReporter && !isAssignee && current.status !== INCIDENT_STATUS.OPEN
+          ? 'Reports can only be edited while the incident is open'
+          : `You cannot change: ${denied.join(', ')}`,
+      );
+    }
+
+    // Only record fields whose value actually changes; an empty address clears it
+    const before = current as unknown as Record<string, unknown>;
+    const changes: Record<string, unknown> = {};
+    for (const [field, value] of Object.entries(input)) {
+      const next = field === 'address' ? value || null : value;
+      if (next !== (before[field] ?? null)) changes[field] = next;
+    }
+    const fields = Object.keys(changes);
+
+    if (fields.length === 0) {
+      return this.getIncidentById(id);
+    }
+
+    if ('latitude' in changes || 'longitude' in changes) {
+      changes['location'] = {
+        type: 'Point',
+        coordinates: [
+          changes['longitude'] ?? current.longitude,
+          changes['latitude'] ?? current.latitude,
+        ],
+      };
+    }
+
+    // Optimistic concurrency: the permission check above relied on status and assignee
+    const doc = await Incident.findOneAndUpdate(
+      { _id: id, status: current.status, assignedTo: current.assignedTo ?? null },
+      {
+        $set: changes,
+        $push: {
+          history: {
+            action: INCIDENT_HISTORY_ACTION.UPDATED,
+            actor: new Types.ObjectId(actor.id),
+            fields,
+            at: new Date(),
+          },
+        },
+      },
+      { returnDocument: 'after', runValidators: true },
+    )
+      .lean()
+      .exec();
+
+    if (!doc) {
+      throw new ApiError(
+        409,
+        'Incident was modified by another request. Reload and retry.',
+        'CONFLICT',
+      );
+    }
+
+    const detail = await toIncidentDetailResponseDto(doc);
+    incidentEvents.updated(detail);
+    return detail;
+  }
+
+  /**
+   * Permanently deletes an incident and its photos (admin moderation)
+   *
+   * @param id - Incident ID
+   * @throws ApiError 404 if incident does not exist
+   */
+  public async deleteIncident(id: string): Promise<void> {
+    const doc = await Incident.findByIdAndDelete(id).select('attachments').lean().exec();
+
+    if (!doc) {
+      throw ApiError.notFound('Incident not found');
+    }
+
+    await Promise.all(
+      (doc.attachments ?? []).map((a) => fs.rm(attachmentFile(a), { force: true })),
+    );
+    incidentEvents.deleted(id);
+  }
+
+  /**
+   * Stores a photo for an incident (reporter, assigned responder or admin; at most 5)
+   *
+   * @param id - Incident ID
+   * @param file - Raw request body
+   * @param actor - Authenticated user identity uploading the photo
+   * @returns Updated IncidentDetailResponseDto
+   * @throws ApiError 403 if the actor may not add photos to this incident
+   * @throws ApiError 404 if incident does not exist
+   * @throws ApiError 409 if the incident already has the maximum number of photos
+   * @throws ApiError 415 if the body is not a JPEG, PNG or WebP image
+   */
+  public async addAttachment(
+    id: string,
+    file: Buffer,
+    actor: Actor,
+  ): Promise<IncidentDetailResponseDto> {
+    const contentType = detectImageType(file);
+
+    if (!contentType) {
+      throw new ApiError(
+        415,
+        'Only JPEG, PNG or WebP images can be attached',
+        'UNSUPPORTED_MEDIA_TYPE',
+      );
+    }
+
+    const current = await Incident.findById(id)
+      .select('createdBy assignedTo attachments')
+      .lean()
+      .exec();
+
+    if (!current) {
+      throw ApiError.notFound('Incident not found');
+    }
+
+    const canAttach =
+      actor.role === USER_ROLES.ADMIN ||
+      current.createdBy.toString() === actor.id ||
+      current.assignedTo?.toString() === actor.id;
+
+    if (!canAttach) {
+      throw ApiError.forbidden(
+        'Only the reporter, the assigned responder or an admin can add photos',
+      );
+    }
+
+    const limitReached = new ApiError(
+      409,
+      `An incident can have at most ${MAX_ATTACHMENTS} photos`,
+      'CONFLICT',
+    );
+    // Incidents stored before photos existed have no attachments field (lean skips defaults)
+    if ((current.attachments?.length ?? 0) >= MAX_ATTACHMENTS) {
+      throw limitReached;
+    }
+
+    const attachment: IIncidentAttachment = {
+      id: randomUUID(),
+      contentType,
+      size: file.length,
+      uploadedBy: new Types.ObjectId(actor.id),
+      uploadedAt: new Date(),
+    };
+    const filePath = attachmentFile(attachment);
+    await fs.mkdir(config.uploadsDir, { recursive: true });
+    await fs.writeFile(filePath, file, { flag: 'wx' });
+
+    // The array-length condition keeps concurrent uploads within the limit
+    let doc: IncidentRecord | null = null;
+    try {
+      doc = await Incident.findOneAndUpdate(
+        { _id: id, [`attachments.${MAX_ATTACHMENTS - 1}`]: { $exists: false } },
+        { $push: { attachments: attachment } },
+        { returnDocument: 'after', runValidators: true },
+      )
+        .lean()
+        .exec();
+    } finally {
+      // No orphaned files when the update fails or matches nothing
+      if (!doc) await fs.rm(filePath, { force: true });
+    }
+
+    if (!doc) {
+      if (!(await Incident.exists({ _id: id }))) {
+        throw ApiError.notFound('Incident not found');
+      }
+      throw limitReached;
+    }
+
+    const detail = await toIncidentDetailResponseDto(doc);
+    incidentEvents.updated(detail);
+    return detail;
+  }
+
+  /**
+   * Locates a stored photo (any authenticated user may view incident photos)
+   *
+   * @param id - Incident ID
+   * @param attachmentId - Attachment UUID
+   * @returns Absolute file path and content type
+   * @throws ApiError 404 if the incident or photo does not exist
+   */
+  public async getAttachment(
+    id: string,
+    attachmentId: string,
+  ): Promise<{ filePath: string; contentType: AttachmentType }> {
+    const attachment = await this.findAttachment(id, attachmentId);
+    return { filePath: attachmentFile(attachment), contentType: attachment.contentType };
+  }
+
+  /**
+   * Removes a photo (its uploader or an admin)
+   *
+   * @param id - Incident ID
+   * @param attachmentId - Attachment UUID
+   * @param actor - Authenticated user identity removing the photo
+   * @returns Updated IncidentDetailResponseDto
+   * @throws ApiError 403 if the actor is neither the uploader nor an admin
+   * @throws ApiError 404 if the incident or photo does not exist
+   */
+  public async deleteAttachment(
+    id: string,
+    attachmentId: string,
+    actor: Actor,
+  ): Promise<IncidentDetailResponseDto> {
+    const attachment = await this.findAttachment(id, attachmentId);
+
+    if (actor.role !== USER_ROLES.ADMIN && attachment.uploadedBy.toString() !== actor.id) {
+      throw ApiError.forbidden('Only the uploader or an admin can remove this photo');
+    }
+
+    const doc = await Incident.findOneAndUpdate(
+      { _id: id },
+      { $pull: { attachments: { id: attachmentId } } },
+      { returnDocument: 'after' },
+    )
+      .lean()
+      .exec();
+
+    if (!doc) {
+      throw ApiError.notFound('Incident not found');
+    }
+
+    await fs.rm(attachmentFile(attachment), { force: true });
+    const detail = await toIncidentDetailResponseDto(doc);
+    incidentEvents.updated(detail);
+    return detail;
+  }
+
+  private async findAttachment(id: string, attachmentId: string): Promise<IIncidentAttachment> {
+    const doc = await Incident.findOne(
+      { _id: id, 'attachments.id': attachmentId },
+      { 'attachments.$': 1 },
+    )
+      .lean()
+      .exec();
+    const attachment = doc?.attachments[0];
+
+    if (!attachment) {
+      throw ApiError.notFound('Attachment not found');
+    }
+    return attachment;
   }
 }
 

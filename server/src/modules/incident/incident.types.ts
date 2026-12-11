@@ -1,5 +1,6 @@
 import { Document, Model, Types } from 'mongoose';
 import {
+  ATTACHMENT_TYPES,
   INCIDENT_STATUS,
   INCIDENT_SEVERITY,
   INCIDENT_CATEGORY,
@@ -14,6 +15,7 @@ export type IncidentSeverity = (typeof INCIDENT_SEVERITY)[keyof typeof INCIDENT_
 export type IncidentCategory = (typeof INCIDENT_CATEGORY)[keyof typeof INCIDENT_CATEGORY];
 export type IncidentHistoryAction =
   (typeof INCIDENT_HISTORY_ACTION)[keyof typeof INCIDENT_HISTORY_ACTION];
+export type AttachmentType = keyof typeof ATTACHMENT_TYPES;
 
 /**
  * Audit trail entry recorded atomically with each assignment or status change
@@ -24,7 +26,20 @@ export interface IIncidentHistoryEntry {
   fromStatus?: IncidentStatus | null;
   toStatus?: IncidentStatus | null;
   assignee?: Types.ObjectId | null;
+  /** Fields changed by an `updated` entry */
+  fields?: string[];
   at: Date;
+}
+
+/**
+ * Photo stored on disk as `<id><extension>` under UPLOADS_DIR
+ */
+export interface IIncidentAttachment {
+  id: string;
+  contentType: AttachmentType;
+  size: number;
+  uploadedBy: Types.ObjectId;
+  uploadedAt: Date;
 }
 
 /**
@@ -38,10 +53,13 @@ export interface IIncident {
   status: IncidentStatus;
   latitude: number;
   longitude: number;
-  address?: string;
+  address?: string | null;
   createdBy: Types.ObjectId;
-  assignedTo?: Types.ObjectId;
+  assignedTo?: Types.ObjectId | null;
+  /** GeoJSON point derived from latitude / longitude, for $geoWithin queries */
+  location?: { type: 'Point'; coordinates: [number, number] };
   history: IIncidentHistoryEntry[];
+  attachments: IIncidentAttachment[];
   createdAt: Date;
   updatedAt: Date;
 }
