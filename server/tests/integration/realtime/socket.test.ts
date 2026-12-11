@@ -131,6 +131,83 @@ describe('Socket.IO real-time gateway', () => {
     expect((await statusUpdate)['status']).toBe('in_progress');
   });
 
+  it('tells the reporter with incident:progress when their incident is assigned or moves on', async () => {
+    const admin = await createAuthenticatedUser('admin');
+    const responder = await createAuthenticatedUser('responder');
+    const citizen = await createAuthenticatedUser('citizen');
+    const created = await api
+      .post('/api/v1/incidents')
+      .set(citizen.headers)
+      .send(buildIncidentPayload())
+      .expect(201);
+    const id: string = created.body.data.id;
+    const citizenSocket = await connect(citizen.token);
+    const responderSocket = await connect(responder.token);
+
+    const assignedNotice = nextEvent(citizenSocket, 'incident:progress');
+    const responderNotice = receives(responderSocket, 'incident:progress');
+    await api
+      .patch(`/api/v1/incidents/${id}/assign`)
+      .set(admin.headers)
+      .send({ responderId: responder.user._id.toString() })
+      .expect(200);
+    expect(await assignedNotice).toMatchObject({
+      action: 'assigned',
+      incident: { id, assignedTo: responder.user._id.toString() },
+    });
+    expect(await responderNotice).toBe(false);
+
+    const startedNotice = nextEvent(citizenSocket, 'incident:progress');
+    await api
+      .patch(`/api/v1/incidents/${id}/status`)
+      .set(responder.headers)
+      .send({ status: 'in_progress' })
+      .expect(200);
+    const started = await startedNotice;
+    expect(started).toMatchObject({
+      action: 'status_changed',
+      incident: { id, status: 'in_progress' },
+    });
+    expect((started['incident'] as Record<string, unknown>)['history']).toBeUndefined();
+  });
+
+  it('does not send incident:progress for the reporter’s own changes', async () => {
+    const admin = await createAuthenticatedUser('admin');
+    const responder = await createAuthenticatedUser('responder');
+
+    // The admin reports and assigns their own incident
+    const own = await api
+      .post('/api/v1/incidents')
+      .set(admin.headers)
+      .send(buildIncidentPayload())
+      .expect(201);
+    const adminSocket = await connect(admin.token);
+    const adminNotice = receives(adminSocket, 'incident:progress');
+    await api
+      .patch(`/api/v1/incidents/${own.body.data.id}/assign`)
+      .set(admin.headers)
+      .send({ responderId: responder.user._id.toString() })
+      .expect(200);
+    expect(await adminNotice).toBe(false);
+
+    // A responder assigned to their own report gets incident:assigned only
+    const reported = await api
+      .post('/api/v1/incidents')
+      .set(responder.headers)
+      .send(buildIncidentPayload())
+      .expect(201);
+    const responderSocket = await connect(responder.token);
+    const assigned = nextEvent(responderSocket, 'incident:assigned');
+    const progress = receives(responderSocket, 'incident:progress');
+    await api
+      .patch(`/api/v1/incidents/${reported.body.data.id}/assign`)
+      .set(admin.headers)
+      .send({ responderId: responder.user._id.toString() })
+      .expect(200);
+    await assigned;
+    expect(await progress).toBe(false);
+  });
+
   it('disconnects a user’s sockets when an admin deactivates them', async () => {
     const admin = await createAuthenticatedUser('admin');
     const citizen = await createAuthenticatedUser('citizen');

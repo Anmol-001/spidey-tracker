@@ -8,6 +8,7 @@ import {
   AssignIncidentDto,
   CreateIncidentDto,
   IncidentDetailResponseDto,
+  IncidentClustersResponseDto,
   IncidentResponseDto,
   IncidentStatsResponseDto,
   PaginatedIncidentsResponseDto,
@@ -27,8 +28,10 @@ import {
   IIncident,
   IIncidentAttachment,
   IIncidentDocument,
+  IncidentStatus,
 } from './incident.types.js';
 import {
+  IncidentClusterQueryInput,
   IncidentQueryInput,
   IncidentStatsQueryInput,
   UpdateIncidentInput,
@@ -70,6 +73,20 @@ function detectImageType(file: Buffer): AttachmentType | null {
 
 /** Days covered by the dashboard's "reported per day" series */
 const STATS_DAYS = 14;
+
+/** Map clusters group incidents within one grid cell this many pixels wide (256 px tiles) */
+const CLUSTER_CELL_PX = 64;
+/** From this zoom up (streets, ~1 km across) every incident is shown on its own */
+const UNCLUSTERED_ZOOM = 17;
+/** Response cap; a real viewport holds far fewer cells */
+const MAX_CLUSTERS = 500;
+
+type ClusterRow = {
+  count: number;
+  latitude: number;
+  longitude: number;
+  first: { _id: Types.ObjectId; title: string; status: IncidentStatus };
+};
 
 type GroupCount = { _id: string; count: number };
 
@@ -158,6 +175,48 @@ async function toIncidentDetailResponseDto(
 }
 
 /**
+ * MongoDB filter for the list and map queries (attribute, bounding-box and radius filters)
+ */
+function buildIncidentFilter(
+  query: Omit<IncidentQueryInput, 'page' | 'limit'>,
+): QueryFilter<IIncidentDocument> {
+  const filter: QueryFilter<IIncidentDocument> = {};
+
+  if (query.status) {
+    filter.status = query.status;
+  }
+  if (query.severity) {
+    filter.severity = query.severity;
+  }
+  if (query.category) {
+    filter.category = query.category;
+  }
+  if (query.assignedTo) {
+    filter.assignedTo = new Types.ObjectId(query.assignedTo);
+  }
+  if (query.createdBy) {
+    filter.createdBy = new Types.ObjectId(query.createdBy);
+  }
+  if (query.bbox) {
+    const [minLng, minLat, maxLng, maxLat] = query.bbox;
+    filter.latitude = { $gte: minLat, $lte: maxLat };
+    if (minLng <= maxLng) {
+      filter.longitude = { $gte: minLng, $lte: maxLng };
+    } else {
+      filter.$or = [{ longitude: { $gte: minLng } }, { longitude: { $lte: maxLng } }];
+    }
+  }
+  if (query.lat !== undefined && query.lng !== undefined && query.radiusKm !== undefined) {
+    filter.location = {
+      $geoWithin: {
+        $centerSphere: [[query.lng, query.lat], query.radiusKm / EARTH_RADIUS_KM],
+      },
+    };
+  }
+  return filter;
+}
+
+/**
  * Incident Service handling business logic for incident management
  */
 export class IncidentService {
@@ -197,40 +256,7 @@ export class IncidentService {
    * @returns Paginated incident list with metadata
    */
   public async getIncidents(query: IncidentQueryInput): Promise<PaginatedIncidentsResponseDto> {
-    const filter: QueryFilter<IIncidentDocument> = {};
-
-    if (query.status) {
-      filter.status = query.status;
-    }
-    if (query.severity) {
-      filter.severity = query.severity;
-    }
-    if (query.category) {
-      filter.category = query.category;
-    }
-    if (query.assignedTo) {
-      filter.assignedTo = new Types.ObjectId(query.assignedTo);
-    }
-    if (query.createdBy) {
-      filter.createdBy = new Types.ObjectId(query.createdBy);
-    }
-    if (query.bbox) {
-      const [minLng, minLat, maxLng, maxLat] = query.bbox;
-      filter.latitude = { $gte: minLat, $lte: maxLat };
-      if (minLng <= maxLng) {
-        filter.longitude = { $gte: minLng, $lte: maxLng };
-      } else {
-        filter.$or = [{ longitude: { $gte: minLng } }, { longitude: { $lte: maxLng } }];
-      }
-    }
-    if (query.lat !== undefined && query.lng !== undefined && query.radiusKm !== undefined) {
-      filter.location = {
-        $geoWithin: {
-          $centerSphere: [[query.lng, query.lat], query.radiusKm / EARTH_RADIUS_KM],
-        },
-      };
-    }
-
+    const filter = buildIncidentFilter(query);
     const skip = (query.page - 1) * query.limit;
 
     const [docs, total] = await Promise.all([
@@ -247,6 +273,82 @@ export class IncidentService {
     return {
       items: docs.map(toIncidentResponseDto),
       pagination: buildPaginationMeta(query.page, query.limit, total),
+    };
+  }
+
+  /**
+   * Groups the matching incidents into map clusters: incidents in the same grid cell (about
+   * CLUSTER_CELL_PX on screen at the given zoom) share one cluster.
+   *
+   * @param query - Validated filters, visible area and map zoom
+   * @returns Clusters (largest first, capped) and the total number of matching incidents
+   */
+  public async getIncidentClusters(
+    query: IncidentClusterQueryInput,
+  ): Promise<IncidentClustersResponseDto> {
+    // Web Mercator, as Leaflet draws the map: x and y run from 0 to 1 across the world
+    const cellsAcross = (256 / CLUSTER_CELL_PX) * 2 ** query.zoom;
+    const latRad = { $degreesToRadians: { $min: [85, { $max: [-85, '$latitude'] }] } };
+    const x = { $divide: [{ $add: ['$longitude', 180] }, 360] };
+    const y = {
+      $divide: [
+        {
+          $subtract: [
+            1,
+            {
+              $divide: [
+                { $ln: { $tan: { $add: [Math.PI / 4, { $divide: [latRad, 2] }] } } },
+                Math.PI,
+              ],
+            },
+          ],
+        },
+        2,
+      ],
+    };
+    const cell =
+      query.zoom >= UNCLUSTERED_ZOOM
+        ? '$_id'
+        : {
+            x: { $floor: { $multiply: [x, cellsAcross] } },
+            y: { $floor: { $multiply: [y, cellsAcross] } },
+          };
+
+    const [result] = await Incident.aggregate<{
+      clusters: ClusterRow[];
+      total: { count: number }[];
+    }>([
+      { $match: buildIncidentFilter(query) },
+      {
+        $group: {
+          _id: cell,
+          count: { $sum: 1 },
+          latitude: { $avg: '$latitude' },
+          longitude: { $avg: '$longitude' },
+          first: { $first: { _id: '$_id', title: '$title', status: '$status' } },
+        },
+      },
+      {
+        $facet: {
+          clusters: [{ $sort: { count: -1, _id: 1 } }, { $limit: MAX_CLUSTERS }],
+          total: [{ $group: { _id: null, count: { $sum: '$count' } } }],
+        },
+      },
+    ]).exec();
+    // $facet always emits exactly one document
+    const { clusters, total } = result!;
+
+    return {
+      total: total[0]?.count ?? 0,
+      clusters: clusters.map((c) => ({
+        latitude: c.latitude,
+        longitude: c.longitude,
+        count: c.count,
+        incident:
+          c.count === 1
+            ? { id: c.first._id.toString(), title: c.first.title, status: c.first.status }
+            : null,
+      })),
     };
   }
 
@@ -430,6 +532,7 @@ export class IncidentService {
     const detail = await toIncidentDetailResponseDto(doc);
     incidentEvents.updated(detail);
     incidentEvents.assigned(detail, input.responderId);
+    incidentEvents.progress(detail, INCIDENT_HISTORY_ACTION.ASSIGNED, actorId);
     return detail;
   }
 
@@ -509,6 +612,7 @@ export class IncidentService {
 
     const detail = await toIncidentDetailResponseDto(doc);
     incidentEvents.updated(detail);
+    incidentEvents.progress(detail, INCIDENT_HISTORY_ACTION.STATUS_CHANGED, actor.id);
     return detail;
   }
 

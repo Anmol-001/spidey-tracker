@@ -1,4 +1,5 @@
 import { socketManager, AUTHENTICATED_ROOM, userRoom } from '../../shared/socket/socket.server.js';
+import { INCIDENT_HISTORY_ACTION } from './incident.constants.js';
 import type { IncidentDetailResponseDto, IncidentResponseDto } from './incident.dto.js';
 
 /**
@@ -9,6 +10,7 @@ export const INCIDENT_EVENTS = {
   UPDATED: 'incident:updated',
   ASSIGNED: 'incident:assigned',
   DELETED: 'incident:deleted',
+  PROGRESS: 'incident:progress',
 } as const;
 
 /** Broadcast payloads use the list DTO: no audit trail or user lookup */
@@ -39,5 +41,25 @@ export const incidentEvents = {
   /** Personal notification for the responder who just received the incident */
   assigned(incident: IncidentDetailResponseDto, responderId: string): void {
     socketManager.emitToRoom(userRoom(responderId), INCIDENT_EVENTS.ASSIGNED, toSummary(incident));
+  },
+
+  /** Personal notification for the reporter when their incident is assigned or changes status */
+  progress(
+    incident: IncidentDetailResponseDto,
+    action: typeof INCIDENT_HISTORY_ACTION.ASSIGNED | typeof INCIDENT_HISTORY_ACTION.STATUS_CHANGED,
+    actorId: string,
+  ): void {
+    const reporter = incident.createdBy;
+    // No notice for their own change, or for an assignment to themselves (incident:assigned covers it)
+    if (
+      reporter === actorId ||
+      (action === INCIDENT_HISTORY_ACTION.ASSIGNED && reporter === incident.assignedTo)
+    ) {
+      return;
+    }
+    socketManager.emitToRoom(userRoom(reporter), INCIDENT_EVENTS.PROGRESS, {
+      action,
+      incident: toSummary(incident),
+    });
   },
 };

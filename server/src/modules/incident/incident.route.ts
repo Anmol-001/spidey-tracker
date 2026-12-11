@@ -9,6 +9,7 @@ import {
   assignIncidentSchema,
   attachmentParamSchema,
   createIncidentSchema,
+  incidentClusterQuerySchema,
   incidentIdParamSchema,
   incidentQuerySchema,
   incidentStatsQuerySchema,
@@ -44,6 +45,21 @@ router.get(
     query: incidentQuerySchema,
   }),
   incidentController.getIncidents,
+);
+
+/**
+ * @route GET /api/v1/incidents/clusters
+ * @desc Map clusters: matching incidents in an area, grouped for the given zoom
+ * @access Protected (All authenticated users)
+ * Registered before /:id so "clusters" is not parsed as an incident ID.
+ */
+router.get(
+  '/clusters',
+  authenticateUser,
+  validateRequest({
+    query: incidentClusterQuerySchema,
+  }),
+  incidentController.getIncidentClusters,
 );
 
 /**

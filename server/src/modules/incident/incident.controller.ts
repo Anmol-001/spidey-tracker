@@ -2,7 +2,11 @@ import { Request, Response, NextFunction } from 'express';
 import { incidentService } from './incident.service.js';
 import { successResponse } from '../../shared/utils/apiResponse.js';
 import { ApiError } from '../../shared/utils/apiError.js';
-import { IncidentQueryInput, IncidentStatsQueryInput } from './incident.validation.js';
+import {
+  IncidentQueryInput,
+  IncidentClusterQueryInput,
+  IncidentStatsQueryInput,
+} from './incident.validation.js';
 import { getValidatedQuery } from '../../shared/middleware/validate.js';
 
 /**
@@ -41,6 +45,27 @@ export class IncidentController {
       const query = getValidatedQuery<IncidentQueryInput>(res);
       const result = await incidentService.getIncidents(query);
       res.status(200).json(successResponse('Incidents retrieved successfully', result));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * Groups the incidents in a map area into clusters for the current zoom
+   *
+   * @param _req - Express Request (validated query is read from res.locals)
+   * @param res - Express Response returning HTTP 200 OK with clusters and the total count
+   * @param next - Express NextFunction for forwarding unhandled errors
+   */
+  public getIncidentClusters = async (
+    _req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const query = getValidatedQuery<IncidentClusterQueryInput>(res);
+      const clusters = await incidentService.getIncidentClusters(query);
+      res.status(200).json(successResponse('Incident clusters retrieved successfully', clusters));
     } catch (error) {
       next(error);
     }

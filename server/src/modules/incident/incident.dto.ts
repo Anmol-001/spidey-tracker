@@ -119,6 +119,27 @@ export interface PaginatedIncidentsResponseDto {
 }
 
 /**
+ * A map cluster: incidents close together on screen at the requested zoom
+ */
+export interface IncidentClusterDto {
+  /** Average position of the incidents in the cluster */
+  latitude: number;
+  longitude: number;
+  count: number;
+  /** The incident itself when the cluster holds just one */
+  incident: Pick<IncidentResponseDto, 'id' | 'title' | 'status'> | null;
+}
+
+/**
+ * Data Transfer Object for map clusters (GET /incidents/clusters)
+ */
+export interface IncidentClustersResponseDto {
+  clusters: IncidentClusterDto[];
+  /** Matching incidents in the area, including any left out by the cluster cap */
+  total: number;
+}
+
+/**
  * Data Transfer Object for dashboard statistics (all counts cover every incident)
  */
 export interface IncidentStatsResponseDto {
