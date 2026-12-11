@@ -45,6 +45,11 @@ Thumbs.db
 # Testing & Coverage
 coverage/
 .nyc_output/
+test-results/
+playwright-report/
+
+# Incident photos stored by a local server (UPLOADS_DIR)
+uploads/
 
 # Temporary
 tmp/

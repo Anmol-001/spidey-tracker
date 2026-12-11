@@ -1,0 +1,5 @@
+{
+  "password": "E2ePassword123!",
+  "admin": { "username": "e2e_admin", "email": "admin@e2e.test" },
+  "responder": { "username": "e2e_responder", "email": "responder@e2e.test" }
+}
