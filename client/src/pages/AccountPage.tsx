@@ -2,6 +2,7 @@ import React from 'react';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { useAuth } from '../features/auth/hooks/useAuth';
+import { ProfileForm } from '../features/auth/components/ProfileForm';
 
 const ROLE_DESCRIPTIONS = {
   citizen: 'You can report incidents and follow their progress.',
@@ -22,7 +23,7 @@ export const AccountPage: React.FC = () => {
   ];
 
   return (
-    <div className="max-w-2xl w-full mx-auto px-4 py-10">
+    <div className="max-w-2xl w-full mx-auto px-4 py-10 space-y-6">
       <Card hoverEffect={false} className="space-y-6">
         <div className="flex items-center justify-between gap-4">
           <h1 className="font-heading font-bold text-2xl text-white">Your account</h1>
@@ -37,6 +38,10 @@ export const AccountPage: React.FC = () => {
             </div>
           ))}
         </dl>
+      </Card>
+      <Card hoverEffect={false} className="space-y-4">
+        <h2 className="font-heading font-semibold text-white">Edit profile</h2>
+        <ProfileForm user={user} />
       </Card>
     </div>
   );

@@ -2,7 +2,6 @@ import React from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { AppLayout } from '../layouts/AppLayout';
 import { NotFoundPage } from '../pages/NotFoundPage';
-import { AccountPage } from '../pages/AccountPage';
 import { GuestOnly } from '../features/auth/components/GuestOnly';
 import { RequireAuth } from '../features/auth/components/RequireAuth';
 import { Spinner } from '../components/ui/Spinner';
@@ -37,7 +36,10 @@ export const router = createBrowserRouter([
         // Any signed-in user; role-restricted sections use <RequireAuth roles={[...]} />
         element: <RequireAuth />,
         children: [
-          { path: 'account', element: <AccountPage /> },
+          {
+            path: 'account',
+            lazy: () => import('../pages/AccountPage').then((m) => ({ Component: m.AccountPage })),
+          },
           // Incident pages pull in Leaflet, so they are code-split
           {
             path: 'incidents',
@@ -84,6 +86,11 @@ export const router = createBrowserRouter([
             path: 'admin/users',
             lazy: () =>
               import('../pages/AdminUsersPage').then((m) => ({ Component: m.AdminUsersPage })),
+          },
+          {
+            path: 'admin/system',
+            lazy: () =>
+              import('../pages/AdminSystemPage').then((m) => ({ Component: m.AdminSystemPage })),
           },
         ],
       },

@@ -18,6 +18,7 @@ import {
   INCIDENT_CATEGORIES,
   INCIDENT_SEVERITIES,
   INCIDENT_STATUSES,
+  INCIDENT_VERIFICATIONS,
   type IncidentFilters,
 } from '../features/incidents/incident.types';
 
@@ -31,6 +32,7 @@ export const IncidentsPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
 
   const status = pick(params.get('status'), INCIDENT_STATUSES);
+  const verification = pick(params.get('verification'), INCIDENT_VERIFICATIONS);
   const category = pick(params.get('category'), INCIDENT_CATEGORIES);
   const severity = pick(params.get('severity'), INCIDENT_SEVERITIES);
   const page = Math.max(1, Number.parseInt(params.get('page') ?? '', 10) || 1);
@@ -43,6 +45,7 @@ export const IncidentsPage: React.FC = () => {
 
   const filters: IncidentFilters = {
     ...(status && { status }),
+    ...(verification && { verification }),
     ...(category && { category }),
     ...(severity && { severity }),
     ...(user && scope === 'reported' && { createdBy: user.id }),
@@ -80,6 +83,7 @@ export const IncidentsPage: React.FC = () => {
         values={{
           scope: scope ?? '',
           status: status ?? '',
+          verification: verification ?? '',
           category: category ?? '',
           severity: severity ?? '',
         }}

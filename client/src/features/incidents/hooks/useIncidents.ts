@@ -11,6 +11,7 @@ import {
   listIncidents,
   updateIncident,
   updateIncidentStatus,
+  updateIncidentVerification,
   uploadAttachment,
 } from '../services/incident.api';
 import type {
@@ -19,6 +20,7 @@ import type {
   IncidentDetail,
   IncidentFilters,
   IncidentStatus,
+  IncidentVerification,
 } from '../incident.types';
 
 export const INCIDENTS_QUERY_KEY = ['incidents'] as const;
@@ -109,6 +111,12 @@ export function useAssignIncident(id: string) {
 
 export function useUpdateIncidentStatus(id: string) {
   return useIncidentMutation((status: IncidentStatus) => updateIncidentStatus(id, status));
+}
+
+export function useUpdateIncidentVerification(id: string) {
+  return useIncidentMutation((verification: IncidentVerification) =>
+    updateIncidentVerification(id, verification),
+  );
 }
 
 export function useActiveResponders(enabled: boolean) {

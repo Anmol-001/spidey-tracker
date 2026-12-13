@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { tokenStorage } from '../../../services/token.storage';
 import { refreshSession } from '../../../services/api.client';
-import { getCurrentUser, login, logout, register } from '../services/auth.api';
-import type { AuthUser } from '../auth.types';
+import { getCurrentUser, login, logout, register, updateProfile } from '../services/auth.api';
+import type { AuthUser, ProfileChanges } from '../auth.types';
 
 export const AUTH_USER_QUERY_KEY = ['auth', 'me'] as const;
 
@@ -68,6 +68,32 @@ export function useRegister() {
     mutationFn: async (payload: { username: string; email: string; password: string }) => {
       await register(payload);
       tokenStorage.set(await login({ email: payload.email, password: payload.password }));
+    },
+  });
+}
+
+/**
+ * Saves profile changes. A new password ends every session on the server, so this device
+ * signs in again with it; if that fails the user is sent to the login page.
+ */
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (changes: ProfileChanges) => {
+      const user = await updateProfile(changes);
+      if (changes.newPassword) {
+        await login({ email: user.email, password: changes.newPassword }).then(
+          tokenStorage.set,
+          tokenStorage.clear,
+        );
+      }
+      return user;
+    },
+    onSuccess: (user) => {
+      if (!tokenStorage.get()) return;
+      queryClient.setQueryData(AUTH_USER_QUERY_KEY, user);
+      // Incident pages and the user directory show usernames
+      void queryClient.invalidateQueries();
     },
   });
 }

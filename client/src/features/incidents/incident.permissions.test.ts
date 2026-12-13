@@ -5,6 +5,7 @@ import {
   canEditReport,
   canRemovePhoto,
   canTriage,
+  canVerify,
   getAvailableStatusActions,
 } from './incident.permissions';
 
@@ -83,5 +84,11 @@ describe('photo permissions', () => {
     expect(canRemovePhoto({ uploadedBy: 'c1' }, citizen)).toBe(true);
     expect(canRemovePhoto({ uploadedBy: 'c1' }, admin)).toBe(true);
     expect(canRemovePhoto({ uploadedBy: 'c1' }, responder)).toBe(false);
+  });
+});
+
+describe('canVerify', () => {
+  it('lets any responder or admin verify reports, but not citizens', () => {
+    expect([admin, responder, citizen].map(canVerify)).toEqual([true, true, false]);
   });
 });

@@ -9,15 +9,18 @@ import {
   canAssignIncident,
   canEditReport,
   canTriage,
+  canVerify,
   getAvailableStatusActions,
 } from '../incident.permissions';
 import {
   CATEGORY_LABELS,
   INCIDENT_CATEGORIES,
   INCIDENT_SEVERITIES,
+  INCIDENT_VERIFICATIONS,
   SEVERITY_LABELS,
   type IncidentDetail,
   type IncidentStatus,
+  type IncidentVerification,
 } from '../incident.types';
 import {
   useActiveResponders,
@@ -25,12 +28,19 @@ import {
   useDeleteIncident,
   useUpdateIncident,
   useUpdateIncidentStatus,
+  useUpdateIncidentVerification,
 } from '../hooks/useIncidents';
 
 const ACTION_LABELS: Record<IncidentStatus, string> = {
   in_progress: 'Start work',
   resolved: 'Mark resolved',
   open: 'Reopen',
+};
+
+const VERIFICATION_ACTION_LABELS: Record<IncidentVerification, string> = {
+  verified: 'Verify report',
+  dismissed: 'Dismiss report',
+  unverified: 'Mark unverified',
 };
 
 export interface IncidentActionsProps {
@@ -47,20 +57,25 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
   const canAssign = canAssignIncident(incident, user);
   const triage = canTriage(incident, user);
   const canEdit = canEditReport(incident, user);
+  const verify = canVerify(user);
   const isAdmin = user.role === 'admin';
 
   const updateStatus = useUpdateIncidentStatus(incident.id);
+  const updateVerification = useUpdateIncidentVerification(incident.id);
   const assign = useAssignIncident(incident.id);
   const update = useUpdateIncident(incident.id);
   const remove = useDeleteIncident(incident.id);
   const responders = useActiveResponders(canAssign);
   const [responderId, setResponderId] = useState('');
 
-  if (statusActions.length === 0 && !canAssign && !triage && !canEdit && !isAdmin) return null;
+  // Staff can always verify; the only action a citizen can have is editing their own report
+  if (!verify && !canEdit) return null;
 
-  const error = updateStatus.error ?? assign.error ?? update.error ?? remove.error;
+  const error =
+    updateStatus.error ?? updateVerification.error ?? assign.error ?? update.error ?? remove.error;
   const resetErrors = () => {
     updateStatus.reset();
+    updateVerification.reset();
     assign.reset();
     update.reset();
     remove.reset();
@@ -88,6 +103,25 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
               }}
             >
               {ACTION_LABELS[status]}
+            </Button>
+          ))}
+        </div>
+      )}
+
+      {verify && (
+        <div className="flex flex-wrap gap-2">
+          {INCIDENT_VERIFICATIONS.filter((v) => v !== incident.verification).map((v) => (
+            <Button
+              key={v}
+              size="sm"
+              variant="secondary"
+              isLoading={updateVerification.isPending}
+              onClick={() => {
+                resetErrors();
+                updateVerification.mutate(v);
+              }}
+            >
+              {VERIFICATION_ACTION_LABELS[v]}
             </Button>
           ))}
         </div>

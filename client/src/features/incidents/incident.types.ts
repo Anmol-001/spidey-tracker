@@ -2,6 +2,7 @@ import type { UserRole } from '../auth/auth.types';
 
 // Mirrors server/src/modules/incident/incident.constants.ts
 export const INCIDENT_STATUSES = ['open', 'in_progress', 'resolved'] as const;
+export const INCIDENT_VERIFICATIONS = ['unverified', 'verified', 'dismissed'] as const;
 export const INCIDENT_SEVERITIES = ['low', 'medium', 'high', 'critical'] as const;
 export const INCIDENT_CATEGORIES = [
   'crime',
@@ -13,6 +14,7 @@ export const INCIDENT_CATEGORIES = [
 ] as const;
 
 export type IncidentStatus = (typeof INCIDENT_STATUSES)[number];
+export type IncidentVerification = (typeof INCIDENT_VERIFICATIONS)[number];
 export type IncidentSeverity = (typeof INCIDENT_SEVERITIES)[number];
 export type IncidentCategory = (typeof INCIDENT_CATEGORIES)[number];
 
@@ -20,6 +22,12 @@ export const STATUS_LABELS: Record<IncidentStatus, string> = {
   open: 'Open',
   in_progress: 'In progress',
   resolved: 'Resolved',
+};
+
+export const VERIFICATION_LABELS: Record<IncidentVerification, string> = {
+  unverified: 'Unverified',
+  verified: 'Verified',
+  dismissed: 'Dismissed',
 };
 
 export const SEVERITY_LABELS: Record<IncidentSeverity, string> = {
@@ -45,6 +53,8 @@ export interface Incident {
   category: IncidentCategory;
   severity: IncidentSeverity;
   status: IncidentStatus;
+  /** Whether staff have confirmed the report; independent of status */
+  verification: IncidentVerification;
   latitude: number;
   longitude: number;
   address: string | null;
@@ -55,11 +65,13 @@ export interface Incident {
 }
 
 export interface IncidentHistoryEntry {
-  action: 'assigned' | 'status_changed' | 'updated';
+  action: 'assigned' | 'status_changed' | 'updated' | 'verification_changed';
   actor: string;
   fromStatus: IncidentStatus | null;
   toStatus: IncidentStatus | null;
   assignee: string | null;
+  /** New value set by a `verification_changed` entry */
+  verification: IncidentVerification | null;
   /** Fields changed by an `updated` entry */
   fields: string[];
   at: string;
@@ -103,7 +115,7 @@ export interface IncidentStats {
   byStatus: Record<IncidentStatus, number>;
   bySeverity: Record<IncidentSeverity, number>;
   byCategory: Record<IncidentCategory, number>;
-  /** Unresolved incidents nobody is assigned to */
+  /** Unresolved incidents nobody is assigned to, except dismissed reports */
   unassigned: number;
   /** Reports per calendar day (YYYY-MM-DD in the requested time zone), oldest first */
   daily: { date: string; reported: number }[];
@@ -115,6 +127,7 @@ export interface IncidentStats {
 export interface IncidentFilters {
   page?: number;
   status?: IncidentStatus;
+  verification?: IncidentVerification;
   severity?: IncidentSeverity;
   category?: IncidentCategory;
   assignedTo?: string;

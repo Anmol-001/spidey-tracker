@@ -1,6 +1,16 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Shield, Radio, LogIn, LogOut, Siren, User, Users } from 'lucide-react';
+import {
+  Activity,
+  LayoutDashboard,
+  Shield,
+  Radio,
+  LogIn,
+  LogOut,
+  Siren,
+  User,
+  Users,
+} from 'lucide-react';
 import { Badge } from './ui/Badge';
 import { useHealthStatus } from '../features/health/hooks/useHealthStatus';
 import { StatusIndicator } from './ui/StatusIndicator';
@@ -78,13 +88,22 @@ export const Navbar: React.FC = () => {
                   </Link>
                 )}
                 {user.role === 'admin' && (
-                  <Link to="/admin/users" className={NAV_LINK}>
-                    <Users
-                      className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-spider-400"
-                      aria-hidden="true"
-                    />
-                    <span className={NAV_LABEL}>Users</span>
-                  </Link>
+                  <>
+                    <Link to="/admin/users" className={NAV_LINK}>
+                      <Users
+                        className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-spider-400"
+                        aria-hidden="true"
+                      />
+                      <span className={NAV_LABEL}>Users</span>
+                    </Link>
+                    <Link to="/admin/system" className={NAV_LINK}>
+                      <Activity
+                        className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-spider-400"
+                        aria-hidden="true"
+                      />
+                      <span className={NAV_LABEL}>System</span>
+                    </Link>
+                  </>
                 )}
                 <Link to="/account" className={NAV_LINK}>
                   <User className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-spider-400" aria-hidden="true" />

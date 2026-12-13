@@ -39,6 +39,11 @@ export function canEditReport(incident: IncidentState & Pick<Incident, 'createdB
   return user.role === 'admin' || (incident.createdBy === user.id && incident.status === 'open');
 }
 
+/** Any responder or admin may verify or dismiss a report, assigned to it or not */
+export function canVerify(user: Pick<Actor, 'role'>): boolean {
+  return user.role !== 'citizen';
+}
+
 /** Severity and category triage: admins and the assigned responder */
 export function canTriage(incident: IncidentState, user: Actor): boolean {
   return user.role === 'admin' || isAssignee(incident, user);

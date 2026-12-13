@@ -5,11 +5,13 @@ import {
   INCIDENT_CATEGORIES,
   INCIDENT_SEVERITIES,
   INCIDENT_STATUSES,
+  INCIDENT_VERIFICATIONS,
   SEVERITY_LABELS,
   STATUS_LABELS,
+  VERIFICATION_LABELS,
 } from '../incident.types';
 
-export type FilterKey = 'scope' | 'status' | 'category' | 'severity';
+export type FilterKey = 'scope' | 'status' | 'verification' | 'category' | 'severity';
 
 export interface IncidentFiltersBarProps {
   values: Record<FilterKey, string>;
@@ -25,6 +27,12 @@ const FILTERS: {
   labels: Record<string, string>;
 }[] = [
   { key: 'status', label: 'Status', options: INCIDENT_STATUSES, labels: STATUS_LABELS },
+  {
+    key: 'verification',
+    label: 'Verification',
+    options: INCIDENT_VERIFICATIONS,
+    labels: VERIFICATION_LABELS,
+  },
   { key: 'category', label: 'Category', options: INCIDENT_CATEGORIES, labels: CATEGORY_LABELS },
   { key: 'severity', label: 'Severity', options: INCIDENT_SEVERITIES, labels: SEVERITY_LABELS },
 ];
@@ -34,7 +42,7 @@ export const IncidentFiltersBar: React.FC<IncidentFiltersBarProps> = ({
   onChange,
   scopeOptions,
 }) => (
-  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
     <Select label="Show" value={values.scope} onChange={(e) => onChange('scope', e.target.value)}>
       <option value="">All incidents</option>
       {scopeOptions.map((o) => (

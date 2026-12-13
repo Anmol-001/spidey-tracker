@@ -14,7 +14,11 @@ import { IncidentActions } from '../features/incidents/components/IncidentAction
 import { IncidentPhotos } from '../features/incidents/components/IncidentPhotos';
 import type { ReportNavigationState } from '../features/incidents/components/ReportIncidentForm';
 import { IncidentTimeline, personName } from '../features/incidents/components/IncidentTimeline';
-import { SeverityBadge, StatusBadge } from '../features/incidents/components/IncidentBadges';
+import {
+  SeverityBadge,
+  StatusBadge,
+  VerificationBadge,
+} from '../features/incidents/components/IncidentBadges';
 import { CATEGORY_LABELS } from '../features/incidents/incident.types';
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
@@ -71,6 +75,7 @@ const IncidentDetail: React.FC<{ id: string }> = ({ id }) => {
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
             <StatusBadge status={incident.status} />
+            <VerificationBadge verification={incident.verification} />
             <SeverityBadge severity={incident.severity} />
           </div>
           <h1 className="font-heading font-bold text-2xl text-white">{incident.title}</h1>

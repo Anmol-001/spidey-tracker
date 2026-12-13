@@ -10,6 +10,7 @@ import type {
   IncidentFilters,
   IncidentStats,
   IncidentStatus,
+  IncidentVerification,
 } from '../incident.types';
 
 const BASE = '/api/v1/incidents';
@@ -70,6 +71,16 @@ export async function updateIncident(
   changes: IncidentChanges,
 ): Promise<IncidentDetail> {
   const res = await apiClient.patch<ApiResponse<IncidentDetail>>(`${BASE}/${id}`, changes);
+  return unwrap(res.data);
+}
+
+export async function updateIncidentVerification(
+  id: string,
+  verification: IncidentVerification,
+): Promise<IncidentDetail> {
+  const res = await apiClient.patch<ApiResponse<IncidentDetail>>(`${BASE}/${id}/verification`, {
+    verification,
+  });
   return unwrap(res.data);
 }
 

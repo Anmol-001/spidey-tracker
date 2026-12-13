@@ -1,6 +1,6 @@
 import { apiClient, unwrap } from '../../../services/api.client';
 import type { ApiResponse } from '../../../types/api.types';
-import type { AuthUser } from '../auth.types';
+import type { AuthUser, ProfileChanges } from '../auth.types';
 
 /**
  * Authenticates with email/password and returns the JWT access token.
@@ -29,6 +29,15 @@ export async function register(payload: {
   password: string;
 }): Promise<void> {
   await apiClient.post<ApiResponse<unknown>>('/api/v1/auth/register', payload);
+}
+
+/**
+ * Changes the signed-in user's username, email and/or password.
+ * A new password ends every session, so the caller has to sign in again.
+ */
+export async function updateProfile(changes: ProfileChanges): Promise<AuthUser> {
+  const res = await apiClient.patch<ApiResponse<AuthUser>>('/api/v1/users/me', changes);
+  return unwrap(res.data);
 }
 
 /**

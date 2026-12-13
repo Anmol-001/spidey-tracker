@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
 import { formatTimestamp } from '../../../utils/formatters';
 import { CATEGORY_LABELS, type Incident } from '../incident.types';
-import { SeverityBadge, StatusBadge } from './IncidentBadges';
+import { SeverityBadge, StatusBadge, VerificationBadge } from './IncidentBadges';
 
 export const IncidentListItem: React.FC<{ incident: Incident }> = ({ incident }) => (
   <li>
@@ -13,8 +13,9 @@ export const IncidentListItem: React.FC<{ incident: Incident }> = ({ incident })
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-heading font-semibold text-white">{incident.title}</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <StatusBadge status={incident.status} />
+          <VerificationBadge verification={incident.verification} />
           <SeverityBadge severity={incident.severity} />
         </div>
       </div>

@@ -3,6 +3,14 @@
  */
 export type UserRole = 'citizen' | 'responder' | 'admin';
 
+/** Body of PATCH /api/v1/users/me */
+export interface ProfileChanges {
+  currentPassword: string;
+  username?: string;
+  email?: string;
+  newPassword?: string;
+}
+
 /**
  * Authenticated user profile (GET /api/v1/users/me)
  */

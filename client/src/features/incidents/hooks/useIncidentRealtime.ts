@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { socketClient } from '../../../services/socket.client';
 import { refreshSession } from '../../../services/api.client';
 import { tokenStorage } from '../../../services/token.storage';
-import type { Incident, IncidentStatus } from '../incident.types';
+import type { Incident, IncidentStatus, IncidentVerification } from '../incident.types';
 import { INCIDENTS_QUERY_KEY } from './useIncidents';
 
 /** Something the signed-in user should hear about an incident */
@@ -14,21 +14,29 @@ export interface IncidentNotice {
 
 /** incident:progress, sent to the reporter */
 interface IncidentProgress {
-  action: 'assigned' | 'status_changed';
+  action: 'assigned' | 'status_changed' | 'verification_changed';
   incident: Incident;
 }
 
-const PROGRESS_TEXT: Record<'assigned' | IncidentStatus, string> = {
+const PROGRESS_TEXT: Record<'assigned' | IncidentStatus | IncidentVerification, string> = {
   assigned: 'A responder was assigned to your report:',
   in_progress: 'Work started on your report:',
   resolved: 'Your report was resolved:',
   open: 'Your report was reopened:',
+  verified: 'Your report was verified:',
+  dismissed: 'Your report was dismissed:',
+  unverified: 'Your report is waiting to be verified again:',
 };
+
+function progressText({ action, incident }: IncidentProgress): string {
+  if (action === 'assigned') return PROGRESS_TEXT.assigned;
+  return PROGRESS_TEXT[action === 'status_changed' ? incident.status : incident.verification];
+}
 
 /**
  * Keeps incident queries fresh from server events while signed in.
  * `onNotice` fires when the current user is assigned an incident, and when one they
- * reported is assigned or changes status.
+ * reported is assigned, verified or changes status.
  */
 export function useIncidentRealtime(onNotice: (notice: IncidentNotice) => void): void {
   const token = useSyncExternalStore(tokenStorage.subscribe, tokenStorage.get);
@@ -50,11 +58,8 @@ export function useIncidentRealtime(onNotice: (notice: IncidentNotice) => void):
     const assigned = (incident: Incident) =>
       onNoticeRef.current({ text: 'You were assigned a new incident:', incident });
     // incident:updated, sent alongside, refreshes the queries
-    const progress = ({ action, incident }: IncidentProgress) =>
-      onNoticeRef.current({
-        text: PROGRESS_TEXT[action === 'assigned' ? 'assigned' : incident.status],
-        incident,
-      });
+    const progress = (event: IncidentProgress) =>
+      onNoticeRef.current({ text: progressText(event), incident: event.incident });
 
     // The server cuts sockets when their access token expires (or the user is deactivated)
     // and rejects reconnects with a stale token. Renewing the token reconnects through this

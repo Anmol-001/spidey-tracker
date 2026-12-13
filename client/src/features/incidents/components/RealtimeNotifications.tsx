@@ -7,7 +7,7 @@ const DISMISS_AFTER_MS = 10000;
 
 /**
  * Subscribes to real-time incident events and shows a notice when the user is assigned an
- * incident, or one they reported is assigned or changes status.
+ * incident, or one they reported is assigned, verified or changes status.
  */
 export const RealtimeNotifications: React.FC = () => {
   const [notice, setNotice] = useState<IncidentNotice | null>(null);
