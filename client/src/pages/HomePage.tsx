@@ -1,89 +1,83 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { ShieldAlert, Radio, Layers, Cpu, Boxes, Zap, Globe2 } from 'lucide-react';
+import { Camera, CircleCheck, HardHat, MapPin, ThumbsUp } from 'lucide-react';
 import { HealthStatusCard } from '../features/health/components/HealthStatusCard';
 import { Badge } from '../components/ui/Badge';
-import { Card } from '../components/ui/Card';
 import { buttonClass } from '../components/ui/Button';
 import { useAuth } from '../features/auth/hooks/useAuth';
+import { CATEGORY_LABELS, INCIDENT_CATEGORIES } from '../features/incidents/incident.types';
+import { CATEGORY_DETAILS } from '../features/incidents/categories';
+
+const STEPS = [
+  {
+    title: 'Report it',
+    desc: 'Add a photo and drop a pin. It takes under a minute.',
+    icon: Camera,
+  },
+  {
+    title: 'Back it',
+    desc: 'Already reported? Tap "Me too". The more residents back an issue, the higher it ranks.',
+    icon: ThumbsUp,
+  },
+  {
+    title: 'Ward team fixes it',
+    desc: 'Staff verify the report and assign a field officer. You are told at every step.',
+    icon: HardHat,
+  },
+  {
+    title: 'See the proof',
+    desc: 'An issue is only closed with a photo of the finished work.',
+    icon: CircleCheck,
+  },
+];
+
+/** Sample journey of one report, shown beside the hero */
+const SAMPLE_TIMELINE = [
+  { label: 'Reported with photo', who: 'by a resident', done: true },
+  { label: 'Verified, 23 residents backed it', who: 'by the ward office', done: true },
+  { label: 'Assigned to a field officer', who: 'Roads department', done: true },
+  { label: 'Fixed, with an after photo', who: 'closed in 3 days', done: false },
+];
 
 export const HomePage: React.FC = () => {
   const { status } = useAuth();
-  const whiteLabelTargets = [
-    { title: 'SignalScout', desc: 'Generic signal & entity telemetry', icon: Radio },
-    {
-      title: 'Disaster Tracker',
-      desc: 'Civil protection & incident hazard zones',
-      icon: ShieldAlert,
-    },
-    { title: 'Wildlife Tracker', desc: 'Geospatial fauna observation logs', icon: Globe2 },
-    { title: 'Lost Pet Tracker', desc: 'Community sighting network', icon: Boxes },
-    { title: 'Emergency Response', desc: 'First-responder dispatch coordinates', icon: Zap },
-  ];
-
-  const architecturePillars = [
-    {
-      title: 'Decoupled Core',
-      desc: 'Zero Spider-Man logic in the backend. 100% reusable across any tracking domain.',
-      icon: Layers,
-    },
-    {
-      title: 'Strict Type Safety',
-      desc: 'Full-stack TypeScript with strict compiler options and zero any usage.',
-      icon: Cpu,
-    },
-    {
-      title: 'Clean Architecture',
-      desc: 'Layered separation: Routes -> Controllers -> Services -> Models.',
-      icon: Boxes,
-    },
-    {
-      title: 'Real-Time Telemetry',
-      desc: 'Authenticated Socket.IO channel pushes incident changes to every open client.',
-      icon: Radio,
-    },
-  ];
+  const signedIn = status === 'authenticated';
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
-      {/* Hero Section */}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-16">
+      {/* Hero */}
       <motion.section
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="relative rounded-2xl overflow-hidden glass-card p-8 md:p-12 border border-dark-700/80 shadow-2xl"
+        transition={{ duration: 0.4 }}
+        className="grid gap-10 lg:grid-cols-[1.25fr_1fr] items-center"
       >
-        <div className="absolute top-0 right-0 w-96 h-96 bg-spider-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-web-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 max-w-3xl space-y-6">
-          <Badge variant="primary" size="md">
-            <span className="flex h-2 w-2 rounded-full bg-spider-500 animate-ping-slow mr-1" />
-            Live incident network
+        <div className="space-y-6">
+          <Badge variant="primary">
+            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            For residents of Indian cities
           </Badge>
 
-          <h1 className="font-heading font-black text-4xl sm:text-5xl lg:text-6xl text-white tracking-tight leading-none">
-            Real-Time Sighting & <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-spider-400 via-spider-500 to-web-400">
-              Incident Telemetry Network
-            </span>
+          <h1 className="font-heading font-bold text-4xl sm:text-5xl text-slate-900 tracking-tight leading-[1.1]">
+            Potholes, garbage, broken streetlights?{' '}
+            <span className="text-brand-600">Report it. Track it until it’s fixed.</span>
           </h1>
 
-          <p className="text-base sm:text-lg text-slate-300 leading-relaxed font-sans">
-            A production-grade, highly scalable incident tracking monorepo. Built with a strictly
-            domain-agnostic backend engine powering an immersive, cyberpunk-inspired Spider-Man
-            sighting dashboard.
+          <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
+            CivicPulse sends your report, with a photo and the exact location, to the team that
+            looks after your ward. You get a live update when someone is assigned, when work starts,
+            and a photo when it’s done.
           </p>
 
-          <div className="flex flex-wrap items-center gap-4 pt-2">
-            {status === 'authenticated' ? (
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            {signedIn ? (
               <>
                 <Link to="/incidents/new" className={buttonClass('primary', 'lg')}>
-                  Report an incident
+                  Report an issue
                 </Link>
                 <Link to="/incidents" className={buttonClass('secondary', 'lg')}>
-                  View incidents
+                  See issues near you
                 </Link>
               </>
             ) : (
@@ -98,88 +92,99 @@ export const HomePage: React.FC = () => {
             )}
           </div>
         </div>
-      </motion.section>
 
-      {/* Live Health & Telemetry Section */}
-      <motion.section
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.1 }}
-      >
-        <HealthStatusCard />
-      </motion.section>
-
-      {/* Backend White-Label Domain Compatibility */}
-      <motion.section
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.2 }}
-        className="space-y-4"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="font-heading font-bold text-2xl text-white">
-              Domain-Agnostic Backend Core
-            </h2>
-            <p className="text-sm text-slate-400">
-              The backend architecture is completely decoupled and ready to power multiple tracking
-              verticals.
-            </p>
+        <div className="surface-card rounded-2xl p-6 space-y-4" aria-label="Example of a report">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Roads & potholes
+              </p>
+              <p className="font-heading font-semibold text-lg text-slate-900">
+                Deep pothole near the bus stop
+              </p>
+              <p className="text-sm text-slate-500">FC Road, Shivajinagar</p>
+            </div>
+            <Badge variant="info" className="shrink-0 whitespace-nowrap">
+              In progress
+            </Badge>
           </div>
-          <Badge variant="secondary">Modular Architecture</Badge>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {whiteLabelTargets.map((item, index) => {
-            const Icon = item.icon;
-            return (
-              <Card key={index} className="p-4 flex flex-col justify-between">
-                <div className="space-y-2">
-                  <div className="h-8 w-8 rounded-lg bg-spider-500/10 border border-spider-500/20 flex items-center justify-center text-spider-400">
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <h3 className="font-heading font-semibold text-sm text-white">{item.title}</h3>
-                  <p className="text-xs text-slate-400 leading-snug">{item.desc}</p>
+          <ol className="space-y-3">
+            {SAMPLE_TIMELINE.map((step) => (
+              <li key={step.label} className="flex gap-3">
+                <span
+                  className={
+                    step.done
+                      ? 'mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-brand-600'
+                      : 'mt-1 h-2.5 w-2.5 shrink-0 rounded-full border-2 border-slate-300'
+                  }
+                  aria-hidden="true"
+                />
+                <div className="text-sm">
+                  <p className={step.done ? 'text-slate-800' : 'text-slate-500'}>{step.label}</p>
+                  <p className="text-xs text-slate-500">{step.who}</p>
                 </div>
-              </Card>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </motion.section>
+
+      {/* How it works */}
+      <section className="space-y-6" aria-labelledby="how-heading">
+        <h2 id="how-heading" className="font-heading font-bold text-2xl text-slate-900">
+          How it works
+        </h2>
+        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map((step, i) => {
+            const Icon = step.icon;
+            return (
+              <li key={step.title} className="surface-card rounded-xl p-5 space-y-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="text-xs font-semibold text-slate-400">Step {i + 1}</span>
+                </div>
+                <h3 className="font-heading font-semibold text-slate-900">{step.title}</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">{step.desc}</p>
+              </li>
             );
           })}
-        </div>
-      </motion.section>
+        </ol>
+      </section>
 
-      {/* Architectural Pillars */}
-      <motion.section
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.3 }}
-        className="space-y-4"
-      >
+      {/* What you can report */}
+      <section className="space-y-6" aria-labelledby="report-heading">
         <div>
-          <h2 className="font-heading font-bold text-2xl text-white">
-            Engineering Quality Pillars
+          <h2 id="report-heading" className="font-heading font-bold text-2xl text-slate-900">
+            What you can report
           </h2>
-          <p className="text-sm text-slate-400">
-            Adheres to Tier-1 engineering standards (Stripe / GitHub / Linear benchmark).
+          <p className="text-sm text-slate-600">
+            Everyday problems that your municipal ward is responsible for.
           </p>
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {architecturePillars.map((pillar, idx) => {
-            const Icon = pillar.icon;
+        <ul className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+          {INCIDENT_CATEGORIES.map((category) => {
+            const { icon: Icon, hint } = CATEGORY_DETAILS[category];
             return (
-              <Card key={idx} className="p-5 flex flex-col justify-between space-y-3">
-                <div className="h-10 w-10 rounded-lg bg-web-500/10 border border-web-500/20 flex items-center justify-center text-web-400">
-                  <Icon className="h-5 w-5" />
+              <li key={category} className="surface-card rounded-xl p-4 flex gap-3">
+                <Icon className="h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">
+                    {CATEGORY_LABELS[category]}
+                  </p>
+                  <p className="text-xs text-slate-500 leading-snug">{hint}</p>
                 </div>
-                <div className="space-y-1">
-                  <h3 className="font-heading font-bold text-base text-white">{pillar.title}</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">{pillar.desc}</p>
-                </div>
-              </Card>
+              </li>
             );
           })}
-        </div>
-      </motion.section>
+        </ul>
+      </section>
+
+      {/* Service status */}
+      <section>
+        <HealthStatusCard />
+      </section>
     </div>
   );
 };

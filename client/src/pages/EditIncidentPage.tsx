@@ -17,9 +17,9 @@ export const EditIncidentPage: React.FC = () => {
   return (
     <div className="max-w-2xl w-full mx-auto px-4 py-10">
       <Card hoverEffect={false} className="space-y-6">
-        <h1 className="font-heading font-bold text-2xl text-white">Edit incident</h1>
+        <h1 className="font-heading font-bold text-2xl text-slate-900">Edit issue</h1>
         {isPending ? (
-          <Spinner label="Loading incident…" />
+          <Spinner label="Loading issue…" />
         ) : isError ? (
           <Alert>{getApiErrorMessage(error)}</Alert>
         ) : user && canEditReport(incident, user) ? (

@@ -20,8 +20,8 @@ export const Alert: React.FC<AlertProps> = ({
       className={cn(
         'flex items-start gap-2 p-3 rounded-lg border text-xs',
         variant === 'error'
-          ? 'bg-red-500/10 border-red-500/30 text-red-300'
-          : 'bg-web-500/10 border-web-500/30 text-web-300',
+          ? 'bg-red-50 border-red-200 text-red-800'
+          : 'bg-sky-50 border-sky-200 text-sky-800',
         className,
       )}
       {...props}

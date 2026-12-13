@@ -13,8 +13,8 @@ export const AdminSystemPage: React.FC = () => {
   return (
     <div className="max-w-5xl w-full mx-auto px-4 py-10 space-y-6">
       <div className="space-y-1">
-        <h1 className="font-heading font-bold text-2xl text-white">System</h1>
-        <p className="text-sm text-slate-400">
+        <h1 className="font-heading font-bold text-2xl text-slate-900">System</h1>
+        <p className="text-sm text-slate-600">
           Live readings from the server, updated every few seconds.
         </p>
       </div>
@@ -43,8 +43,8 @@ export const AdminSystemPage: React.FC = () => {
               { label: 'Uptime', value: formatUptime(metrics.uptime) },
             ].map((tile) => (
               <Card key={tile.label} hoverEffect={false} className="p-4">
-                <dt className="text-xs text-slate-400">{tile.label}</dt>
-                <dd className="mt-1 text-2xl font-semibold tabular-nums text-white">
+                <dt className="text-xs text-slate-600">{tile.label}</dt>
+                <dd className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
                   {tile.value}
                 </dd>
               </Card>

@@ -13,7 +13,7 @@ type Variant = NonNullable<BadgeProps['variant']>;
 
 const STATUS_VARIANTS: Record<IncidentStatus, Variant> = {
   open: 'warning',
-  in_progress: 'cyber',
+  in_progress: 'info',
   resolved: 'success',
 };
 

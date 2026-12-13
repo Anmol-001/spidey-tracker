@@ -6,7 +6,7 @@ import { RealtimeNotifications } from '../features/incidents/components/Realtime
 
 export const AppLayout: React.FC = () => {
   return (
-    <div className="min-h-screen flex flex-col bg-dark-950 text-slate-100 selection:bg-spider-500 selection:text-white">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <Navbar />
       <main className="flex-1 flex flex-col">
         <Outlet />

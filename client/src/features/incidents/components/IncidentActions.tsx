@@ -11,6 +11,7 @@ import {
   canTriage,
   canVerify,
   getAvailableStatusActions,
+  hasResolutionPhoto,
 } from '../incident.permissions';
 import {
   CATEGORY_LABELS,
@@ -81,30 +82,40 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
     remove.reset();
   };
   const waitingForAssignee = incident.status === 'open' && !incident.assignedTo;
+  const needsProof = !hasResolutionPhoto(incident);
 
   return (
     <section aria-labelledby="actions-heading" className="space-y-3">
-      <h2 id="actions-heading" className="font-heading font-semibold text-white">
+      <h2 id="actions-heading" className="font-heading font-semibold text-slate-900">
         Actions
       </h2>
       {error && <Alert>{getApiErrorMessage(error)}</Alert>}
 
       {statusActions.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {statusActions.map((status) => (
-            <Button
-              key={status}
-              size="sm"
-              variant={status === 'open' ? 'secondary' : 'primary'}
-              isLoading={updateStatus.isPending}
-              onClick={() => {
-                resetErrors();
-                updateStatus.mutate(status);
-              }}
-            >
-              {ACTION_LABELS[status]}
-            </Button>
-          ))}
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            {statusActions.map((status) => (
+              <Button
+                key={status}
+                size="sm"
+                variant={status === 'open' ? 'secondary' : 'primary'}
+                isLoading={updateStatus.isPending}
+                disabled={status === 'resolved' && needsProof}
+                aria-describedby={status === 'resolved' && needsProof ? 'proof-hint' : undefined}
+                onClick={() => {
+                  resetErrors();
+                  updateStatus.mutate(status);
+                }}
+              >
+                {ACTION_LABELS[status]}
+              </Button>
+            ))}
+          </div>
+          {statusActions.includes('resolved') && needsProof && (
+            <p id="proof-hint" className="text-xs text-slate-600">
+              Add a photo of the finished work under “After the fix” to mark this resolved.
+            </p>
+          )}
         </div>
       )}
 
@@ -144,7 +155,7 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
               disabled={responders.isLoading}
             >
               <option value="">
-                {responders.isLoading ? 'Loading responders…' : 'Choose a responder'}
+                {responders.isLoading ? 'Loading field officers…' : 'Choose a field officer'}
               </option>
               {responders.data
                 ?.filter((r) => r.id !== incident.assignedTo)
@@ -162,14 +173,16 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
       )}
 
       {canAssign && responders.data?.length === 0 && (
-        <Alert variant="info">No active responders yet. Grant the role from user management.</Alert>
+        <Alert variant="info">
+          No active field officers yet. Give someone that role on the Users page.
+        </Alert>
       )}
       {waitingForAssignee && statusActions.length === 0 && canAssign && (
-        <p className="text-xs text-slate-500">Assign a responder before work can start.</p>
+        <p className="text-xs text-slate-500">Assign a field officer before work can start.</p>
       )}
 
       {triage && (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2">
           <Select
             label="Severity"
             value={incident.severity}
@@ -216,14 +229,14 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
               variant="danger"
               isLoading={remove.isPending}
               onClick={() => {
-                if (!window.confirm('Delete this incident and its photos permanently?')) return;
+                if (!window.confirm('Delete this issue and its photos permanently?')) return;
                 resetErrors();
                 remove.mutate(undefined, {
                   onSuccess: () => navigate('/incidents', { replace: true }),
                 });
               }}
             >
-              Delete incident
+              Delete issue
             </Button>
           )}
         </div>

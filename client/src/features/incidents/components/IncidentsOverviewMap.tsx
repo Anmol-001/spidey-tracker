@@ -10,18 +10,27 @@ import {
   useMap,
   useMapEvents,
 } from 'react-leaflet';
-import { divIcon, latLng, latLngBounds, type DivIcon } from 'leaflet';
+import { divIcon, latLng, latLngBounds, type DivIcon, type LatLngBounds } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { STATUS_LABELS, type IncidentCluster, type IncidentStatus } from '../incident.types';
 import { toBbox } from '../geo';
 
 const STATUS_COLORS: Record<IncidentStatus, string> = {
-  open: '#f59e0b',
-  in_progress: '#38bdf8',
-  resolved: '#10b981',
+  open: '#d97706',
+  in_progress: '#0284c7',
+  resolved: '#059669',
 };
-/** cyber.radar in tailwind.config.ts */
-const SCAN_COLOR = '#00ff88';
+/** brand-600 in tailwind.config.ts */
+const SCAN_COLOR = '#147a70';
+
+/** All of India: the view before the first issues load */
+const INDIA_VIEW = { center: [22.5, 79] as [number, number], zoom: 5 };
+
+/** The box around a cluster's incidents (a single point when they share one spot) */
+function clusterBounds(cluster: IncidentCluster): LatLngBounds {
+  const { south, west, north, east } = cluster.bounds;
+  return latLngBounds([south, west], [north, east]);
+}
 
 /** The visible area and zoom, which decide what the map loads */
 export interface MapView {
@@ -45,17 +54,25 @@ function clusterIcon(count: number): DivIcon {
     icon = divIcon({
       className: '', // no default white box
       iconSize: [size, size],
-      html: `<span class="flex h-full w-full items-center justify-center rounded-full border-2 border-spider-500 bg-dark-900/90 text-xs font-bold text-white shadow-lg">${count}<span class="sr-only"> incidents, zoom in</span></span>`,
+      html: `<span class="flex h-full w-full items-center justify-center rounded-full border-2 border-white bg-brand-600 text-xs font-bold text-white shadow-md">${count}<span class="sr-only"> issues, zoom in</span></span>`,
     });
     clusterIcons.set(count, icon);
   }
   return icon;
 }
 
-/** Several incidents: a bubble with their count that zooms in on click or Enter */
+/** Several incidents: a bubble with their count that zooms to them on click or Enter */
 const ClusterMarker: React.FC<{ cluster: IncidentCluster }> = ({ cluster }) => {
   const map = useMap();
-  const zoomIn = () => map.setView([cluster.latitude, cluster.longitude], map.getZoom() + 2);
+  const zoomIn = () => {
+    const bounds = clusterBounds(cluster);
+    // Incidents at one spot have no extent to fit: step closer instead
+    if (bounds.getSouthWest().equals(bounds.getNorthEast())) {
+      map.setView([cluster.latitude, cluster.longitude], map.getZoom() + 2);
+    } else {
+      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
+    }
+  };
   return (
     <Marker
       position={[cluster.latitude, cluster.longitude]}
@@ -70,7 +87,11 @@ const ClusterMarker: React.FC<{ cluster: IncidentCluster }> = ({ cluster }) => {
   );
 };
 
-/** Zooms to fit the first clusters loaded; after that the user (or a scan) decides the view */
+/**
+ * Zooms to fit every incident in the first clusters loaded; after that the user (or a scan)
+ * decides the view. Uses each cluster's bounds, not its centre: a whole city is one cluster at
+ * country zoom, and fitting its centre alone would land on one street.
+ */
 const FitToClusters: React.FC<{ clusters: IncidentCluster[]; scanning: boolean }> = ({
   clusters,
   scanning,
@@ -81,8 +102,11 @@ const FitToClusters: React.FC<{ clusters: IncidentCluster[]; scanning: boolean }
     if (scanning) fitted.current = true;
     if (fitted.current || clusters.length === 0) return;
     fitted.current = true;
-    const bounds = latLngBounds(clusters.map((c) => [c.latitude, c.longitude]));
-    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+    const bounds = clusters.reduce(
+      (all, cluster) => all.extend(clusterBounds(cluster)),
+      clusterBounds(clusters[0]!),
+    );
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
   }, [map, clusters, scanning]);
   return null;
 };
@@ -117,9 +141,9 @@ export const IncidentsOverviewMap: React.FC<IncidentsOverviewMapProps> = ({
   scan,
 }) => (
   <MapContainer
-    center={[20, 0]}
-    zoom={2}
-    className="h-[32rem] w-full rounded-xl border border-dark-700 z-0"
+    center={INDIA_VIEW.center}
+    zoom={INDIA_VIEW.zoom}
+    className="h-[32rem] w-full rounded-xl border border-slate-200 z-0"
   >
     <TileLayer
       attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

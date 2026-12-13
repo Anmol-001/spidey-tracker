@@ -44,9 +44,9 @@ export const RequireAuth: React.FC<RequireAuthProps> = ({ roles }) => {
   if (roles && !roles.includes(user.role)) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-        <ShieldOff className="h-10 w-10 text-spider-400" aria-hidden="true" />
-        <h1 className="font-heading font-bold text-2xl text-white">Access denied</h1>
-        <p className="text-sm text-slate-400">Your role doesn&apos;t have access to this page.</p>
+        <ShieldOff className="h-10 w-10 text-brand-700" aria-hidden="true" />
+        <h1 className="font-heading font-bold text-2xl text-slate-900">Access denied</h1>
+        <p className="text-sm text-slate-600">Your role doesn&apos;t have access to this page.</p>
       </div>
     );
   }

@@ -100,9 +100,15 @@ export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
       {mutation.isError && <Alert>{getApiErrorMessage(mutation.error)}</Alert>}
-      <Input label="Title" error={errors.title?.message} {...register('title')} />
+      <Input
+        label="Title"
+        placeholder="e.g. Deep pothole outside the bus depot"
+        error={errors.title?.message}
+        {...register('title')}
+      />
       <Textarea
         label="What happened?"
+        placeholder="What is wrong, since when, and who it affects"
         rows={4}
         error={errors.description?.message}
         {...register('description')}
@@ -124,7 +130,7 @@ export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident
       </Select>
 
       <fieldset className="space-y-2">
-        <legend className="text-xs font-medium text-slate-300">Location</legend>
+        <legend className="text-xs font-medium text-slate-700">Location</legend>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-slate-500">
             Click the map, use your location, or type the coordinates.
@@ -141,7 +147,7 @@ export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident
           </Button>
         </div>
         {locateError && (
-          <p role="alert" className="text-xs text-red-400">
+          <p role="alert" className="text-xs text-red-600">
             {locateError}
           </p>
         )}
@@ -164,6 +170,7 @@ export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident
         </div>
         <Input
           label="Address or landmark (optional)"
+          placeholder="e.g. FC Road near Goodluck Chowk, Pune"
           error={errors.address?.message}
           {...register('address')}
         />
@@ -171,7 +178,7 @@ export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident
 
       {!incident && (
         <div className="space-y-1.5">
-          <label htmlFor="report-photos" className="text-xs font-medium text-slate-300">
+          <label htmlFor="report-photos" className="text-xs font-medium text-slate-700">
             Photos (optional, up to {MAX_ATTACHMENTS})
           </label>
           <input
@@ -180,7 +187,7 @@ export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident
             accept="image/*"
             multiple
             onChange={(e) => setPhotos(Array.from(e.target.files ?? []).slice(0, MAX_ATTACHMENTS))}
-            className="block w-full text-xs text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-dark-800 file:px-3 file:py-1.5 file:text-slate-200"
+            className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-slate-800"
           />
           {photos.length > 0 && (
             <p className="text-xs text-slate-500">

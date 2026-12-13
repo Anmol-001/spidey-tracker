@@ -6,15 +6,15 @@ import { buttonClass } from '../components/ui/Button';
 export const NotFoundPage: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-6">
-      <div className="h-20 w-20 rounded-2xl bg-spider-500/10 border border-spider-500/30 flex items-center justify-center text-spider-500 shadow-[0_0_30px_rgba(255,42,95,0.25)]">
+      <div className="h-20 w-20 rounded-2xl bg-brand-50 border border-brand-200 flex items-center justify-center text-brand-600">
         <AlertOctagon className="h-10 w-10" />
       </div>
 
       <div className="space-y-2 max-w-md">
-        <h1 className="font-heading font-black text-4xl text-white">
+        <h1 className="font-heading font-black text-4xl text-slate-900">
           404 - Grid Sector Unreachable
         </h1>
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-slate-600">
           The requested coordinate or sector is outside monitored grid coverage.
         </p>
       </div>

@@ -2,6 +2,7 @@ import { apiClient, unwrap } from '../../../services/api.client';
 import type { ApiResponse, Paginated } from '../../../types/api.types';
 import type { ReportIncidentValues } from '../incident.schemas';
 import type {
+  AttachmentKind,
   Incident,
   IncidentChanges,
   IncidentClusterParams,
@@ -10,6 +11,7 @@ import type {
   IncidentFilters,
   IncidentStats,
   IncidentStatus,
+  IncidentSupport,
   IncidentVerification,
 } from '../incident.types';
 
@@ -91,13 +93,25 @@ export async function deleteIncident(id: string): Promise<void> {
 export const attachmentUrl = (incidentId: string, attachmentId: string) =>
   `${BASE}/${incidentId}/attachments/${attachmentId}`;
 
-/** Uploads one photo as the raw request body */
-export async function uploadAttachment(id: string, photo: Blob): Promise<IncidentDetail> {
+/** Uploads one photo as the raw request body; `resolution` photos show the finished work */
+export async function uploadAttachment(
+  id: string,
+  photo: Blob,
+  kind: AttachmentKind = 'report',
+): Promise<IncidentDetail> {
   const res = await apiClient.post<ApiResponse<IncidentDetail>>(
     `${BASE}/${id}/attachments`,
     photo,
-    { headers: { 'Content-Type': photo.type }, timeout: 60000 },
+    { headers: { 'Content-Type': photo.type }, params: { kind }, timeout: 60000 },
   );
+  return unwrap(res.data);
+}
+
+/** Backs a report ("me too") or withdraws that support */
+export async function setIncidentSupport(id: string, support: boolean): Promise<IncidentSupport> {
+  const res = support
+    ? await apiClient.post<ApiResponse<IncidentSupport>>(`${BASE}/${id}/support`)
+    : await apiClient.delete<ApiResponse<IncidentSupport>>(`${BASE}/${id}/support`);
   return unwrap(res.data);
 }
 

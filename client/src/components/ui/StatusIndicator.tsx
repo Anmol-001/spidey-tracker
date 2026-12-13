@@ -9,17 +9,17 @@ export interface StatusIndicatorProps {
 
 export const StatusIndicator: React.FC<StatusIndicatorProps> = ({ status, label, className }) => {
   const statusStyles = {
-    online: 'bg-emerald-400 shadow-[0_0_8px_#34d399]',
-    offline: 'bg-red-400 shadow-[0_0_8px_#f87171]',
-    degraded: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]',
-    loading: 'bg-web-400 shadow-[0_0_8px_#38bdf8] animate-pulse',
+    online: 'bg-emerald-500',
+    offline: 'bg-red-500',
+    degraded: 'bg-amber-500',
+    loading: 'bg-sky-500 animate-pulse',
   };
 
   const ringStyles = {
-    online: 'bg-emerald-400/30',
-    offline: 'bg-red-400/30',
-    degraded: 'bg-amber-400/30',
-    loading: 'bg-web-400/30',
+    online: 'bg-emerald-400/40',
+    offline: 'bg-red-400/40',
+    degraded: 'bg-amber-400/40',
+    loading: 'bg-sky-400/40',
   };
 
   return (
@@ -35,7 +35,7 @@ export const StatusIndicator: React.FC<StatusIndicatorProps> = ({ status, label,
           className={cn('relative inline-flex rounded-full h-2.5 w-2.5', statusStyles[status])}
         />
       </span>
-      {label && <span className="text-xs font-mono font-medium text-slate-300">{label}</span>}
+      {label && <span className="text-xs font-medium text-slate-600">{label}</span>}
     </div>
   );
 };

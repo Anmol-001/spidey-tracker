@@ -11,7 +11,8 @@ import { useAuth } from '../features/auth/hooks/useAuth';
 import { useIncident } from '../features/incidents/hooks/useIncidents';
 import { IncidentMap } from '../features/incidents/components/IncidentMap';
 import { IncidentActions } from '../features/incidents/components/IncidentActions';
-import { IncidentPhotos } from '../features/incidents/components/IncidentPhotos';
+import { BeforeAfter, IncidentPhotos } from '../features/incidents/components/IncidentPhotos';
+import { SupportButton } from '../features/incidents/components/SupportButton';
 import type { ReportNavigationState } from '../features/incidents/components/ReportIncidentForm';
 import { IncidentTimeline, personName } from '../features/incidents/components/IncidentTimeline';
 import {
@@ -30,12 +31,12 @@ export const IncidentDetailPage: React.FC = () => {
     <div className="max-w-4xl w-full mx-auto px-4 py-10 space-y-6">
       <Link
         to="/incidents"
-        className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-white"
+        className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        All incidents
+        All issues
       </Link>
-      {OBJECT_ID.test(id) ? <IncidentDetail id={id} /> : <Alert>Incident not found.</Alert>}
+      {OBJECT_ID.test(id) ? <IncidentDetail id={id} /> : <Alert>Issue not found.</Alert>}
     </div>
   );
 };
@@ -45,10 +46,10 @@ const IncidentDetail: React.FC<{ id: string }> = ({ id }) => {
   const { data: incident, isPending, isError, error } = useIncident(id);
   const failedPhotos = (useLocation().state as ReportNavigationState | null)?.failedPhotos ?? 0;
 
-  if (isPending) return <Spinner label="Loading incident…" />;
+  if (isPending) return <Spinner label="Loading issue…" />;
   if (isError) {
     const notFound = isAxiosError(error) && error.response?.status === 404;
-    return <Alert>{notFound ? 'Incident not found.' : getApiErrorMessage(error)}</Alert>;
+    return <Alert>{notFound ? 'Issue not found.' : getApiErrorMessage(error)}</Alert>;
   }
   if (!user) return null;
 
@@ -78,14 +79,16 @@ const IncidentDetail: React.FC<{ id: string }> = ({ id }) => {
             <VerificationBadge verification={incident.verification} />
             <SeverityBadge severity={incident.severity} />
           </div>
-          <h1 className="font-heading font-bold text-2xl text-white">{incident.title}</h1>
-          <p className="text-sm text-slate-300 whitespace-pre-line">{incident.description}</p>
+          <h1 className="font-heading font-bold text-2xl text-slate-900">{incident.title}</h1>
+          <p className="text-sm text-slate-700 whitespace-pre-line">{incident.description}</p>
         </div>
+        <SupportButton incident={incident} user={user} />
+        <BeforeAfter incident={incident} />
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
           {facts.map((f) => (
             <div key={f.label}>
               <dt className="text-xs text-slate-500">{f.label}</dt>
-              <dd className="text-slate-200">{f.value}</dd>
+              <dd className="text-slate-800">{f.value}</dd>
             </div>
           ))}
         </dl>
@@ -102,7 +105,7 @@ const IncidentDetail: React.FC<{ id: string }> = ({ id }) => {
         <IncidentActions incident={incident} user={user} />
         <IncidentPhotos incident={incident} user={user} />
         <section aria-labelledby="history-heading" className="space-y-3">
-          <h2 id="history-heading" className="font-heading font-semibold text-white">
+          <h2 id="history-heading" className="font-heading font-semibold text-slate-900">
             History
           </h2>
           <IncidentTimeline incident={incident} currentUserId={user.id} />
