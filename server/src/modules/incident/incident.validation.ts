@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
+  ATTACHMENT_KIND,
   INCIDENT_CATEGORY,
+  INCIDENT_SORT,
   INCIDENT_SEVERITY,
   INCIDENT_STATUS,
   INCIDENT_VERIFICATION,
@@ -134,6 +136,9 @@ export const incidentQuerySchema = z
       .min(1, 'Limit must be at least 1')
       .max(100, 'Limit cannot exceed 100')
       .default(20),
+    sort: z
+      .enum(INCIDENT_SORT, { error: 'sort must be newest or most_supported' })
+      .default(INCIDENT_SORT.NEWEST),
     ...incidentFilterShape,
   })
   .strict()
@@ -218,6 +223,17 @@ export const attachmentParamSchema = z
   .strict();
 
 /**
+ * Validation schema for photo uploads (POST /incidents/:id/attachments?kind=...)
+ */
+export const attachmentUploadQuerySchema = z
+  .object({
+    kind: z
+      .enum(ATTACHMENT_KIND, { error: 'kind must be report or resolution' })
+      .default(ATTACHMENT_KIND.REPORT),
+  })
+  .strict();
+
+/**
  * Validation schema for dashboard statistics (GET /incidents/stats)
  * `tz` is the IANA time zone used to bucket incidents into calendar days.
  */
@@ -242,5 +258,6 @@ export const incidentStatsQuerySchema = z
 export type IncidentQueryInput = z.infer<typeof incidentQuerySchema>;
 export type IncidentClusterQueryInput = z.infer<typeof incidentClusterQuerySchema>;
 export type IncidentStatsQueryInput = z.infer<typeof incidentStatsQuerySchema>;
+export type AttachmentUploadQueryInput = z.infer<typeof attachmentUploadQuerySchema>;
 export type IncidentIdParamInput = z.infer<typeof incidentIdParamSchema>;
 export type UpdateIncidentInput = z.infer<typeof updateIncidentSchema>;

@@ -21,8 +21,8 @@ export function buildRegisterPayload(overrides: Partial<RegisterInput> = {}): Re
 export function buildUserAttributes(overrides: Record<string, unknown> = {}) {
   const id = counter++;
   return {
-    username: `hero_${id}`,
-    email: `hero_${id}@spidey.test`,
+    username: `resident_${id}`,
+    email: `resident_${id}@civicpulse.test`,
     password: 'StrongPassword123!',
     role: 'citizen',
     isActive: true,

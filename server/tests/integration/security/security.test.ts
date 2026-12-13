@@ -14,7 +14,7 @@ describe('Security Hardening & Protection Policies', () => {
       for (let i = 0; i < 14; i++) {
         const res = await api
           .post('/api/v1/auth/login')
-          .send({ email: 'ratelimit@spidey.test', password: 'Password123!' });
+          .send({ email: 'ratelimit@civicpulse.test', password: 'Password123!' });
 
         if (res.status === 429) {
           got429 = true;

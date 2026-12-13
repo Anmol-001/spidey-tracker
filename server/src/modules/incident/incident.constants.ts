@@ -28,14 +28,18 @@ export const INCIDENT_SEVERITY = {
 } as const;
 
 /**
- * Incident Categories
+ * Incident Categories: the one domain-specific list in the backend, and the place to change
+ * when the core is white-labeled. These are the civic issue types the client offers.
+ * Data stored with older category values is moved over by `npm run db:migrate` (server).
  */
 export const INCIDENT_CATEGORY = {
-  CRIME: 'crime',
-  FIRE: 'fire',
-  ACCIDENT: 'accident',
-  MEDICAL: 'medical',
-  NATURAL_DISASTER: 'natural_disaster',
+  ROADS: 'roads',
+  GARBAGE: 'garbage',
+  STREETLIGHTS: 'streetlights',
+  WATER_SUPPLY: 'water_supply',
+  DRAINAGE: 'drainage',
+  STRAY_ANIMALS: 'stray_animals',
+  TREES: 'trees',
   OTHER: 'other',
 } as const;
 
@@ -58,6 +62,17 @@ export const ATTACHMENT_TYPES = {
   'image/webp': '.webp',
 } as const;
 
+/**
+ * Why a photo was attached: `report` shows the problem (reporter or staff), `resolution` shows
+ * the finished work (assigned responder or admin). Resolving an incident requires a
+ * resolution photo.
+ */
+export const ATTACHMENT_KIND = {
+  REPORT: 'report',
+  RESOLUTION: 'resolution',
+} as const;
+
+/** Photos allowed per kind, so report photos can never use up the room for a resolution photo */
 export const MAX_ATTACHMENTS = 5;
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
@@ -73,3 +88,9 @@ export const INCIDENT_STATUS_TRANSITIONS: Record<
   [INCIDENT_STATUS.IN_PROGRESS]: [INCIDENT_STATUS.RESOLVED],
   [INCIDENT_STATUS.RESOLVED]: [INCIDENT_STATUS.OPEN],
 };
+
+/** List orderings: newest first, or most supported first (ties newest first) */
+export const INCIDENT_SORT = {
+  NEWEST: 'newest',
+  MOST_SUPPORTED: 'most_supported',
+} as const;

@@ -1,6 +1,10 @@
 import { socketManager, AUTHENTICATED_ROOM, userRoom } from '../../shared/socket/socket.server.js';
 import { INCIDENT_HISTORY_ACTION } from './incident.constants.js';
-import type { IncidentDetailResponseDto, IncidentResponseDto } from './incident.dto.js';
+import type {
+  IncidentDetailResponseDto,
+  IncidentResponseDto,
+  IncidentSummaryDto,
+} from './incident.dto.js';
 import type { IncidentHistoryAction } from './incident.types.js';
 
 /**
@@ -14,11 +18,18 @@ export const INCIDENT_EVENTS = {
   PROGRESS: 'incident:progress',
 } as const;
 
-/** Broadcast payloads use the list DTO: no audit trail or user lookup */
-function toSummary(incident: IncidentResponseDto | IncidentDetailResponseDto): IncidentResponseDto {
-  if (!('history' in incident)) return incident;
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { history, users, attachments, ...summary } = incident;
+/**
+ * Broadcast payloads carry the list fields only: no audit trail or user lookup, and nothing
+ * that depends on who is asking (supportedByMe describes the requester, not the recipient)
+ */
+function toSummary(incident: IncidentResponseDto | IncidentDetailResponseDto): IncidentSummaryDto {
+  /* eslint-disable @typescript-eslint/no-unused-vars */
+  if (!('history' in incident)) {
+    const { supportedByMe, ...summary } = incident;
+    return summary;
+  }
+  const { history, users, attachments, supportedByMe, ...summary } = incident;
+  /* eslint-enable @typescript-eslint/no-unused-vars */
   return summary;
 }
 
@@ -31,7 +42,7 @@ export const incidentEvents = {
     socketManager.emitToRoom(AUTHENTICATED_ROOM, INCIDENT_EVENTS.CREATED, toSummary(incident));
   },
 
-  updated(incident: IncidentDetailResponseDto): void {
+  updated(incident: IncidentResponseDto | IncidentDetailResponseDto): void {
     socketManager.emitToRoom(AUTHENTICATED_ROOM, INCIDENT_EVENTS.UPDATED, toSummary(incident));
   },
 

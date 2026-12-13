@@ -53,7 +53,7 @@ describe('Single-origin client serving (CLIENT_DIST_DIR)', () => {
   let spa: supertest.Agent;
 
   beforeAll(async () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spidey-dist-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'civicpulse-dist-'));
     fs.mkdirSync(path.join(dir, 'assets'));
     fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><div id="root"></div>');
     fs.writeFileSync(path.join(dir, 'assets', 'app-abc123.js'), 'console.log(1)');

@@ -41,7 +41,7 @@ describe('Incident photo attachments', () => {
     const doc = await Incident.create({
       title: 'Flooded underpass',
       description: 'Water is knee-deep under the rail bridge.',
-      category: 'natural_disaster',
+      category: 'drainage',
       latitude: 40.7,
       longitude: -73.9,
       createdBy: reporter.user._id,
@@ -124,12 +124,12 @@ describe('Incident photo attachments', () => {
       .expect(401);
   });
 
-  it('caps photos at 5 per incident without leaving files behind', async () => {
+  it('caps report photos at 5 per incident without leaving files behind', async () => {
     for (let i = 0; i < 5; i++) await upload(reporter.headers).expect(201);
     const filesBefore = fs.readdirSync(uploadsDir()).length;
 
     const res = await upload(reporter.headers).expect(409);
-    expect(res.body.message).toBe('An incident can have at most 5 photos');
+    expect(res.body.message).toBe('An incident can have at most 5 report photos');
     expect(fs.readdirSync(uploadsDir())).toHaveLength(filesBefore);
   });
 
@@ -156,5 +156,77 @@ describe('Incident photo attachments', () => {
 
   it('rejects malformed attachment IDs (400)', async () => {
     await api.get(attachmentUrl('not-a-uuid')).set(reporter.headers).expect(400);
+  });
+
+  describe('photos of the finished work (kind=resolution)', () => {
+    const uploadResolution = (headers: Auth['headers']) =>
+      api
+        .post(`/api/v1/incidents/${incidentId}/attachments?kind=resolution`)
+        .set(headers)
+        .set('Content-Type', 'image/png')
+        .send(PNG);
+    const setStatus = (status: string, headers: Auth['headers']) =>
+      api.patch(`/api/v1/incidents/${incidentId}/status`).set(headers).send({ status });
+
+    beforeEach(async () => {
+      await Incident.updateOne({ _id: incidentId }, { assignedTo: responder.user._id });
+    });
+
+    it('marks photos as report by default and resolution when asked', async () => {
+      await upload(reporter.headers).expect(201);
+      const res = await uploadResolution(responder.headers).expect(201);
+
+      expect(res.body.data.attachments.map((a: { kind: string }) => a.kind)).toEqual([
+        'report',
+        'resolution',
+      ]);
+    });
+
+    it('accepts them from the assigned responder or an admin only', async () => {
+      const r = await uploadResolution(reporter.headers).expect(403);
+      await uploadResolution(otherCitizen.headers).expect(403);
+      const other = await createAuthenticatedUser('responder');
+      await uploadResolution(other.headers).expect(403);
+      expect(r.body.message).toBe(
+        'Only the assigned responder or an admin can add photos of the finished work',
+      );
+
+      await uploadResolution(responder.headers).expect(201);
+      await uploadResolution(admin.headers).expect(201);
+    });
+
+    it('counts them separately, so report photos cannot use up their room', async () => {
+      for (let i = 0; i < 5; i++) await upload(reporter.headers).expect(201);
+      await uploadResolution(responder.headers).expect(201);
+    });
+
+    it('keeps them once the incident is resolved, and takes no new ones', async () => {
+      await setStatus('in_progress', responder.headers).expect(200);
+      const photo = (await uploadResolution(responder.headers).expect(201)).body.data.attachments[0]
+        .id;
+      await setStatus('resolved', responder.headers).expect(200);
+
+      const removed = await api.delete(attachmentUrl(photo)).set(admin.headers).expect(409);
+      expect(removed.body.message).toBe(
+        'Photos of the finished work stay while the incident is resolved; reopen it first',
+      );
+      const added = await uploadResolution(admin.headers).expect(409);
+      expect(added.body.message).toBe(
+        'This incident is resolved; reopen it to add photos of new work',
+      );
+
+      // Reopened, the work is no longer done and its photos can change
+      await setStatus('open', admin.headers).expect(200);
+      await api.delete(attachmentUrl(photo)).set(responder.headers).expect(200);
+    });
+
+    it('rejects unknown kinds (400)', async () => {
+      await api
+        .post(`/api/v1/incidents/${incidentId}/attachments?kind=after`)
+        .set(responder.headers)
+        .set('Content-Type', 'image/png')
+        .send(PNG)
+        .expect(400);
+    });
   });
 });

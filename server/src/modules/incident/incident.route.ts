@@ -8,6 +8,7 @@ import { ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES } from './incident.constants.js'
 import {
   assignIncidentSchema,
   attachmentParamSchema,
+  attachmentUploadQuerySchema,
   createIncidentSchema,
   incidentClusterQuerySchema,
   incidentIdParamSchema,
@@ -172,15 +173,46 @@ router.delete(
 );
 
 /**
- * @route POST /api/v1/incidents/:id/attachments
- * @desc Attach a photo (raw JPEG / PNG / WebP body, max 5 MB, max 5 per incident)
- * @access Protected (reporter, assigned responder, admin)
+ * @route POST /api/v1/incidents/:id/support
+ * @desc Back a report ("me too"); repeating it changes nothing
+ * @access Protected (All authenticated users except the reporter)
+ */
+router.post(
+  '/:id/support',
+  authenticateUser,
+  validateRequest({
+    params: incidentIdParamSchema,
+  }),
+  incidentController.supportIncident,
+);
+
+/**
+ * @route DELETE /api/v1/incidents/:id/support
+ * @desc Withdraw support for a report
+ * @access Protected (All authenticated users)
+ */
+router.delete(
+  '/:id/support',
+  authenticateUser,
+  validateRequest({
+    params: incidentIdParamSchema,
+  }),
+  incidentController.withdrawSupport,
+);
+
+/**
+ * @route POST /api/v1/incidents/:id/attachments?kind=report|resolution
+ * @desc Attach a photo (raw JPEG / PNG / WebP body, max 5 MB, max 5 of each kind per incident).
+ *   `report` photos show the problem; `resolution` photos show the finished work.
+ * @access Protected (report: reporter, assigned responder, admin;
+ *   resolution: assigned responder, admin)
  */
 router.post(
   '/:id/attachments',
   authenticateUser,
   validateRequest({
     params: incidentIdParamSchema,
+    query: attachmentUploadQuerySchema,
   }),
   // Parsed after authentication so anonymous requests never buffer an upload
   express.raw({ type: Object.keys(ATTACHMENT_TYPES), limit: MAX_ATTACHMENT_BYTES }),

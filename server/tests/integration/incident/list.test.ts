@@ -17,7 +17,7 @@ describe('GET /api/v1/incidents (Incident Listing & Query)', () => {
       {
         title: 'Robbery at Queens Boulevard Store',
         description: 'Two armed suspects attempted to rob a store.',
-        category: 'crime',
+        category: 'roads',
         severity: 'medium',
         status: 'open',
         latitude: 40.7282,
@@ -28,7 +28,7 @@ describe('GET /api/v1/incidents (Incident Listing & Query)', () => {
       {
         title: 'Major 3-Alarm Building Fire',
         description: 'Apartment complex engulfed in flames.',
-        category: 'fire',
+        category: 'garbage',
         severity: 'critical',
         status: 'in_progress',
         latitude: 40.7589,
@@ -39,7 +39,7 @@ describe('GET /api/v1/incidents (Incident Listing & Query)', () => {
       {
         title: 'Multi-car collision on expressway',
         description: 'Three vehicles involved in a pileup during rush hour.',
-        category: 'accident',
+        category: 'streetlights',
         severity: 'high',
         status: 'open',
         latitude: 40.7128,
@@ -73,11 +73,11 @@ describe('GET /api/v1/incidents (Incident Listing & Query)', () => {
   });
 
   it('should filter incidents by category', async () => {
-    const res = await api.get('/api/v1/incidents?category=fire').set(authHeaders).expect(200);
+    const res = await api.get('/api/v1/incidents?category=garbage').set(authHeaders).expect(200);
 
     expect(res.body.success).toBe(true);
     expect(res.body.data.items).toHaveLength(1);
-    expect(res.body.data.items[0].category).toBe('fire');
+    expect(res.body.data.items[0].category).toBe('garbage');
     expect(res.body.data.items[0].title).toContain('3-Alarm');
   });
 

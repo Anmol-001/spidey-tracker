@@ -8,6 +8,7 @@ type Cluster = {
   latitude: number;
   longitude: number;
   count: number;
+  bounds: { south: number; west: number; north: number; east: number };
   incident: { id: string; title: string; status: string } | null;
 };
 
@@ -54,12 +55,27 @@ describe('GET /api/v1/incidents/clusters', () => {
     expect(group).toMatchObject({ count: 3, incident: null });
     expect(group!.latitude).toBeCloseTo(40.7128, 3);
     expect(group!.longitude).toBeCloseTo(-74.006, 3);
+    expect(group!.bounds).toEqual({
+      south: 40.7125,
+      west: -74.0062,
+      north: 40.7131,
+      east: -74.0057,
+    });
     expect(lone).toEqual({
       latitude: 40.6782,
       longitude: -73.9442,
       count: 1,
+      bounds: { south: 40.6782, west: -73.9442, north: 40.6782, east: -73.9442 },
       incident: { id: ids['brooklyn'], title: 'Incident brooklyn', status: 'open' },
     });
+  });
+
+  it('bounds a world-zoom cluster by its incidents, so the map can fit them all', async () => {
+    const world = await clusters('zoom=2').expect(200);
+    const city = (world.body.data.clusters as Cluster[]).find((c) => c.count === 4)!;
+
+    // One point of the four would be a street-level view of a single spot
+    expect(city.bounds).toEqual({ south: 40.6782, west: -74.0062, north: 40.7131, east: -73.9442 });
   });
 
   it('covers the whole world without a bbox, and shows each incident from street zoom', async () => {

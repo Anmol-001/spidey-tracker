@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { api } from '../../helpers/request.helper.js';
 import { createAuthenticatedUser, createTestUser } from '../../helpers/auth.helper.js';
+import { addResolutionPhoto, uploadPhoto } from '../../helpers/photo.helper.js';
 import { Incident } from '../../../src/modules/incident/incident.model.js';
 
 type Auth = Awaited<ReturnType<typeof createAuthenticatedUser>>;
@@ -25,9 +26,9 @@ describe('Incident assignment & status lifecycle', () => {
     citizen = await createAuthenticatedUser('citizen');
 
     const doc = await Incident.create({
-      title: 'Warehouse fire on Pier 17',
-      description: 'Smoke visible from multiple blocks away.',
-      category: 'fire',
+      title: 'Garbage dumped on the footpath',
+      description: 'Bags of waste piled up outside the market for three days.',
+      category: 'garbage',
       latitude: 40.7056,
       longitude: -74.0021,
       createdBy: citizen.user._id,
@@ -124,6 +125,7 @@ describe('Incident assignment & status lifecycle', () => {
 
     it('runs the full lifecycle open -> in_progress -> resolved -> open (admin reopen)', async () => {
       await setStatus(incidentId, 'in_progress', responder.headers).expect(200);
+      await addResolutionPhoto(incidentId, responder.headers);
       await setStatus(incidentId, 'resolved', responder.headers).expect(200);
       const res = await setStatus(incidentId, 'open', admin.headers).expect(200);
 
@@ -163,6 +165,7 @@ describe('Incident assignment & status lifecycle', () => {
 
     it('forbids the assigned responder from reopening a resolved incident (403)', async () => {
       await setStatus(incidentId, 'in_progress', responder.headers).expect(200);
+      await addResolutionPhoto(incidentId, responder.headers);
       await setStatus(incidentId, 'resolved', responder.headers).expect(200);
 
       const res = await setStatus(incidentId, 'open', responder.headers).expect(403);
@@ -175,6 +178,26 @@ describe('Incident assignment & status lifecycle', () => {
 
       expect(skip.body.message).toBe('Invalid status transition: open -> resolved');
       expect(same.body.error.code).toBe('CONFLICT');
+    });
+
+    it('requires a photo of the finished work before resolving (409)', async () => {
+      await setStatus(incidentId, 'in_progress', responder.headers).expect(200);
+
+      // A report photo shows the problem, not the fix
+      await uploadPhoto(incidentId, citizen.headers).expect(201);
+      for (const headers of [responder.headers, admin.headers]) {
+        const res = await setStatus(incidentId, 'resolved', headers).expect(409);
+        expect(res.body.message).toBe(
+          'Add a photo of the finished work before marking this incident resolved',
+        );
+      }
+
+      await addResolutionPhoto(incidentId, responder.headers);
+      const res = await setStatus(incidentId, 'resolved', responder.headers).expect(200);
+      expect(res.body.data.attachments.map((a: { kind: string }) => a.kind)).toEqual([
+        'report',
+        'resolution',
+      ]);
     });
 
     it('requires an assignee before work can start (409)', async () => {
@@ -199,6 +222,7 @@ describe('Incident assignment & status lifecycle', () => {
 
     it('applies exactly one of two concurrent identical transitions', async () => {
       await setStatus(incidentId, 'in_progress', responder.headers).expect(200);
+      await addResolutionPhoto(incidentId, responder.headers);
 
       const results = await Promise.all([
         setStatus(incidentId, 'resolved', responder.headers),

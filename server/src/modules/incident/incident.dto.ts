@@ -1,4 +1,5 @@
 import {
+  AttachmentKind,
   AttachmentType,
   IncidentCategory,
   IncidentHistoryAction,
@@ -37,9 +38,18 @@ export interface IncidentResponseDto {
   address?: string | null;
   createdBy: string;
   assignedTo?: string | null;
+  /** How many users backed the report ("me too") */
+  supportCount: number;
+  /** Whether the requesting user backed it */
+  supportedByMe: boolean;
   createdAt: string;
   updatedAt: string;
 }
+
+/**
+ * Incident fields broadcast to every client: no per-viewer fields
+ */
+export type IncidentSummaryDto = Omit<IncidentResponseDto, 'supportedByMe'>;
 
 /**
  * Data Transfer Object for an incident audit trail entry
@@ -62,6 +72,8 @@ export interface IncidentHistoryEntryDto {
  */
 export interface IncidentAttachmentDto {
   id: string;
+  /** `report`: the problem as found; `resolution`: the finished work */
+  kind: AttachmentKind;
   contentType: AttachmentType;
   size: number;
   uploadedBy: string;
@@ -138,8 +150,19 @@ export interface IncidentClusterDto {
   latitude: number;
   longitude: number;
   count: number;
+  /** Smallest box holding every incident in the cluster */
+  bounds: { south: number; west: number; north: number; east: number };
   /** The incident itself when the cluster holds just one */
   incident: Pick<IncidentResponseDto, 'id' | 'title' | 'status'> | null;
+}
+
+/**
+ * Data Transfer Object for backing a report (POST / DELETE /incidents/:id/support)
+ */
+export interface IncidentSupportResponseDto {
+  id: string;
+  supportCount: number;
+  supportedByMe: boolean;
 }
 
 /**

@@ -27,7 +27,7 @@ describe('Validation Middleware (validate.ts)', () => {
     const middleware = validateRequest({ body: testBodySchema });
 
     const req = {
-      body: { name: 'Peter Parker', age: 25 },
+      body: { name: 'Asha Rao', age: 25 },
     } as Request;
 
     const res = {
@@ -46,7 +46,7 @@ describe('Validation Middleware (validate.ts)', () => {
     expect(nextError).toBeUndefined();
 
     const validated = getValidatedBody<{ name: string; age: number }>(res);
-    expect(validated).toEqual({ name: 'Peter Parker', age: 25 });
+    expect(validated).toEqual({ name: 'Asha Rao', age: 25 });
   });
 
   it('should reject invalid body and pass ApiError to next', async () => {
@@ -77,7 +77,7 @@ describe('Validation Middleware (validate.ts)', () => {
     const middleware = validateRequest({ body: testBodySchema });
 
     const req = {
-      body: { name: 'Peter Parker', age: 25, extraHackerField: 'injected' },
+      body: { name: 'Asha Rao', age: 25, extraHackerField: 'injected' },
     } as Request;
 
     const res = {
@@ -98,7 +98,7 @@ describe('Validation Middleware (validate.ts)', () => {
     const middleware = validateRequest({ query: testQuerySchema });
 
     const req = {
-      query: { search: 'spider' },
+      query: { search: 'pothole' },
     } as unknown as Request;
 
     const res = {
@@ -113,6 +113,6 @@ describe('Validation Middleware (validate.ts)', () => {
 
     expect(nextCalled).toBe(true);
     const query = getValidatedQuery<{ search?: string }>(res);
-    expect(query.search).toBe('spider');
+    expect(query.search).toBe('pothole');
   });
 });

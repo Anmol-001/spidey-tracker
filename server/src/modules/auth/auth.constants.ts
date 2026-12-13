@@ -6,7 +6,7 @@
 export const SALT_ROUNDS = 12;
 
 /** Refresh cookie name; the cookie is httpOnly and only sent to /api/v1/auth */
-export const REFRESH_COOKIE_NAME = 'spidey_refresh';
+export const REFRESH_COOKIE_NAME = 'refresh_token';
 
 /** Cookie path: the refresh token never travels with ordinary API requests */
 export const REFRESH_COOKIE_PATH = '/api/v1/auth';

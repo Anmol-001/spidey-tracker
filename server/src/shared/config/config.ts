@@ -58,7 +58,7 @@ export const config = {
   isDevelopment: parsedEnv.data.NODE_ENV === 'development',
   isTest: parsedEnv.data.NODE_ENV === 'test',
   port: parsedEnv.data.PORT,
-  mongoUri: parsedEnv.data.MONGODB_URI ?? 'mongodb://localhost:27017/spidey_tracker',
+  mongoUri: parsedEnv.data.MONGODB_URI ?? 'mongodb://localhost:27017/civicpulse',
   corsOrigin: parsedEnv.data.CORS_ORIGIN,
   logLevel: parsedEnv.data.LOG_LEVEL,
   jwtAccessSecret: parsedEnv.data.JWT_ACCESS_SECRET,

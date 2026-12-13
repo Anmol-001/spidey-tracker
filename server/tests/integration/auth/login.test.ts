@@ -4,7 +4,7 @@ import { createTestUser } from '../../helpers/auth.helper.js';
 
 describe('POST /api/v1/auth/login', () => {
   it('should successfully authenticate active user and return access token', async () => {
-    const email = 'peter.parker@spidey.test';
+    const email = 'asha.rao@civicpulse.test';
     const password = 'CorrectPassword123!';
     await createTestUser({ email, password, isActive: true });
 
@@ -29,7 +29,7 @@ describe('POST /api/v1/auth/login', () => {
   });
 
   it('should reject login with wrong password (401 Unauthorized)', async () => {
-    const email = 'miles.morales@spidey.test';
+    const email = 'vikram.nair@civicpulse.test';
     await createTestUser({ email, password: 'CorrectPassword123!', isActive: true });
 
     const res = await api
@@ -45,7 +45,7 @@ describe('POST /api/v1/auth/login', () => {
   it('should reject login for non-existent email (401 Unauthorized)', async () => {
     const res = await api
       .post('/api/v1/auth/login')
-      .send({ email: 'nonexistent@spidey.test', password: 'AnyPassword123!' })
+      .send({ email: 'nonexistent@civicpulse.test', password: 'AnyPassword123!' })
       .expect(401);
 
     expect(res.body.success).toBe(false);
@@ -54,7 +54,7 @@ describe('POST /api/v1/auth/login', () => {
   });
 
   it('should reject login for inactive accounts (401 Unauthorized)', async () => {
-    const email = 'norman.osborn@spidey.test';
+    const email = 'ritu.sharma@civicpulse.test';
     const password = 'GoblinPassword123!';
     await createTestUser({ email, password, isActive: false });
 

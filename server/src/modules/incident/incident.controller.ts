@@ -3,6 +3,7 @@ import { incidentService } from './incident.service.js';
 import { successResponse } from '../../shared/utils/apiResponse.js';
 import { ApiError } from '../../shared/utils/apiError.js';
 import {
+  AttachmentUploadQueryInput,
   IncidentQueryInput,
   IncidentClusterQueryInput,
   IncidentStatsQueryInput,
@@ -36,14 +37,14 @@ export class IncidentController {
   /**
    * Handles incident listing request with pagination and filtering
    *
-   * @param _req - Express Request containing validated query parameters
+   * @param req - Express Request from an authenticated user (validated query is in res.locals)
    * @param res - Express Response returning HTTP 200 OK with paginated incidents
    * @param next - Express NextFunction for forwarding unhandled errors
    */
-  public getIncidents = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  public getIncidents = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const query = getValidatedQuery<IncidentQueryInput>(res);
-      const result = await incidentService.getIncidents(query);
+      const result = await incidentService.getIncidents(query, req.user!.id);
       res.status(200).json(successResponse('Incidents retrieved successfully', result));
     } catch (error) {
       next(error);
@@ -105,7 +106,10 @@ export class IncidentController {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const incident = await incidentService.getIncidentById(req.params['id'] as string);
+      const incident = await incidentService.getIncidentById(
+        req.params['id'] as string,
+        req.user!.id,
+      );
       res.status(200).json(successResponse('Incident retrieved successfully', incident));
     } catch (error) {
       next(error);
@@ -230,6 +234,7 @@ export class IncidentController {
 
   /**
    * Handles photo upload; the body is the raw image (Content-Type image/jpeg, png or webp)
+   * and the `kind` query says whether it shows the problem or the finished work
    *
    * @param req - Express Request containing validated ID param and raw image body
    * @param res - Express Response returning HTTP 201 Created with updated incident detail DTO
@@ -245,10 +250,12 @@ export class IncidentController {
           'UNSUPPORTED_MEDIA_TYPE',
         );
       }
+      const { kind } = getValidatedQuery<AttachmentUploadQueryInput>(res);
       const incident = await incidentService.addAttachment(
         req.params['id'] as string,
         req.body,
         req.user!,
+        kind,
       );
       res.status(201).json(successResponse('Photo added successfully', incident));
     } catch (error) {
@@ -298,6 +305,51 @@ export class IncidentController {
         req.user!,
       );
       res.status(200).json(successResponse('Photo removed successfully', incident));
+    } catch (error) {
+      next(error);
+    }
+  };
+  /**
+   * Handles backing a report ("me too")
+   *
+   * @param req - Express Request containing validated ID param from an authenticated user
+   * @param res - Express Response returning HTTP 200 OK with the support count
+   * @param next - Express NextFunction for forwarding unhandled errors
+   */
+  public supportIncident = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await incidentService.supportIncident(
+        req.params['id'] as string,
+        req.user!.id,
+      );
+      res.status(200).json(successResponse('Support recorded', result));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * Handles withdrawing support for a report
+   *
+   * @param req - Express Request containing validated ID param from an authenticated user
+   * @param res - Express Response returning HTTP 200 OK with the support count
+   * @param next - Express NextFunction for forwarding unhandled errors
+   */
+  public withdrawSupport = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const result = await incidentService.withdrawSupport(
+        req.params['id'] as string,
+        req.user!.id,
+      );
+      res.status(200).json(successResponse('Support withdrawn', result));
     } catch (error) {
       next(error);
     }

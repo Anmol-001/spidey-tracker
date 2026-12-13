@@ -6,7 +6,7 @@ import { config } from '../../src/shared/config/config.js';
 describe('JWT Utility (jwt.util.ts)', () => {
   const samplePayload = {
     sub: '66b1a2c3d4e5f6a7b8c9d0e1',
-    email: 'peter.parker@dailybugle.test',
+    email: 'asha.rao@civicpulse.test',
   };
 
   it('should successfully sign a valid payload into a non-empty JWT string', () => {

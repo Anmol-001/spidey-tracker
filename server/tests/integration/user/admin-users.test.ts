@@ -113,7 +113,7 @@ describe('Admin user management', () => {
       const empty = await patch(id, {}, admin.headers).expect(400);
       await patch(id, { role: 'superuser' }, admin.headers).expect(400);
       await patch(id, { isActive: 'false' }, admin.headers).expect(400);
-      await patch(id, { email: 'new@spidey.test' }, admin.headers).expect(400);
+      await patch(id, { email: 'new@civicpulse.test' }, admin.headers).expect(400);
       await patch('not-an-id', { role: 'responder' }, admin.headers).expect(400);
 
       expect(empty.body.message).toBe('At least one of role or isActive is required');
@@ -140,7 +140,7 @@ describe('Admin user management', () => {
     });
 
     it('throws 404 when no account uses the email', async () => {
-      await expect(userService.promoteToAdmin('nobody@spidey.test')).rejects.toMatchObject({
+      await expect(userService.promoteToAdmin('nobody@civicpulse.test')).rejects.toMatchObject({
         statusCode: 404,
       });
     });
