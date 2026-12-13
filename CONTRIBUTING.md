@@ -1,6 +1,6 @@
 # Contributing Guidelines
 
-Thank you for contributing to **Spidey Tracker**! To ensure top-tier engineering velocity and code quality, please adhere to the following standards.
+Thank you for contributing to **CivicPulse**! To ensure top-tier engineering velocity and code quality, please adhere to the following standards.
 
 ---
 
@@ -31,7 +31,7 @@ Thank you for contributing to **Spidey Tracker**! To ensure top-tier engineering
 
 ## 🛡️ Code Review Criteria
 
-- Architecture maintains generic backend decoupling (no Spider-Man domain logic in `server/`).
+- Architecture maintains generic backend decoupling (no product branding or civic-only logic in `server/` beyond the category list).
 - No direct database access from Controllers.
 - All environment variables are typed and validated.
 - All files have zero lint warnings and zero TypeScript errors.

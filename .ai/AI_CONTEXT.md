@@ -1,23 +1,24 @@
-# Spidey Tracker — Master AI Context & Engineering Mandates
+# CivicPulse — Master AI Context & Engineering Mandates
 
 ## 1. Project Overview & Multi-Week Vision
 
-**Spidey Tracker** is a production-grade full-stack MERN application designed as an incident and sighting tracking platform.
-While the frontend interface is themed around a Spider-Man tactical telemetry network, the backend architecture MUST remain completely domain-agnostic.
+**CivicPulse** is a production-grade full-stack MERN application for reporting civic issues in Indian cities (potholes, garbage, streetlights, water supply, drainage, stray animals, trees) and following them until they are fixed. It began as Spidey Tracker; Sprint 7.0 rebranded it.
+The frontend is civic. The backend architecture MUST remain domain-agnostic: its only domain-specific list is the incident categories in `incident.constants.ts`.
 
 ### The Backend Invariant
 
 The backend core handles generalized tracking concepts:
 
-- Entities (signals, incidents, sightings, alerts)
+- Entities (incidents, reports, signals, alerts)
 - Geolocation (latitude, longitude, accuracy, radius)
 - Timestamps, tags, metadata, and media attachments
-- Verification states (unverified, verified, resolving, dismissed)
+- Verification states (unverified, verified, dismissed)
+- Supporters ("me too"), and attachment kinds (report vs resolution evidence)
 - Real-time subscriber streams and notification dispatchers
 
 This ensures the backend core can be white-labeled into:
 
-- **Spidey Tracker** (Spider-Man sighting network)
+- **CivicPulse** (civic issue reporting, the current product)
 - **SignalScout** (Generic signal monitoring)
 - **Disaster Tracker** (Civil protection incident mapping)
 - **Wildlife Tracker** (Ecological observation log)

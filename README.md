@@ -1,24 +1,29 @@
-# 🕷️ Spidey Tracker
+# CivicPulse
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-red.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-teal.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-20.19%2B%20%7C%2022.x-green.svg)](https://nodejs.org/)
 
-A production-grade, full-stack MERN monorepo sighting and incident tracking platform. While the frontend presents a high-tech Spider-Man visual interface, the backend is built on a strictly generic, domain-agnostic tracking architecture ready to support **SignalScout**, **Disaster Tracker**, **Wildlife Tracker**, **Lost Pet Tracker**, or **Emergency Response Tracker**.
+**Report civic issues in your city and follow them until they are fixed.**
+
+CivicPulse is a full-stack MERN app for the everyday problems a municipal ward is responsible for: potholes, garbage that was not collected, broken streetlights, water supply, blocked drains, stray animals and fallen trees. Residents report an issue with a photo and a pin on the map. Ward staff verify it, set its priority and assign a field officer. The resident is told live at every step, and an issue can only be closed with a photo of the finished work.
+
+The backend stays domain-agnostic (generic incidents, locations, attachments and supporters), so the same core can be white-labelled for other reporting use cases; only the category list and the frontend are civic.
 
 ---
 
 # 🏛️ System Architecture
 
-Spidey Tracker is organized as an **npm workspaces monorepo**:
+CivicPulse is organized as an **npm workspaces monorepo**:
 
 ```text
-SpideyTracker/
+civicpulse/
 ├── .ai/             # AI context, frontend/backend architecture & review standards
-├── .github/         # Issue and PR templates
+├── .github/         # CI workflows, issue and PR templates
 ├── client/          # React 18 + Vite + TypeScript + Tailwind CSS frontend
 ├── design/          # Design system, wireframes, mockups, logos and assets
 ├── docs/            # PRD, SRS, Architecture, Database, API, Roadmap & Testing
+├── e2e/             # Playwright browser tests
 ├── server/          # Node.js + Express + TypeScript + MongoDB backend
 ├── package.json     # Monorepo workspace orchestrator
 └── tsconfig.base.json
@@ -40,108 +45,61 @@ Detailed project documentation is available inside the **docs/** directory.
 
 ---
 
-# ✨ Current Features
+# ✨ What it does
 
-## Backend
+## For residents
 
-### Core Infrastructure
+- Report an issue in under a minute: title, description, category, a pin on the map ("Use my location" works), and up to 5 photos
+- **"Me too"**: back an existing report instead of filing a duplicate. The count is public and the list can be sorted by most supported, so widely felt problems rise to the top
+- Live notices when your report is verified, assigned, started or resolved
+- Browse issues as a list or a clustered map, filter by status, category and severity, or show the issues near you (1, 5 or 25 km)
+- Before-and-after photos on every resolved issue
 
-- Express + TypeScript backend
-- MongoDB Atlas integration
-- Strict TypeScript configuration
-- Zod request validation
-- Standardized API response envelopes
-- Centralized error handling
-- Structured logging
-- Health monitoring endpoints
-- Live system metrics streamed to admins over Socket.IO (database response, memory, event loop, connections, uptime)
+## For field officers
 
-### Authentication & Authorization
+- An "Assigned to me" view, live notice of new assignments
+- Verify or dismiss reports, set severity and category
+- Start work, then upload photos of the finished work. **Resolving requires at least one "after" photo**, and those photos stay as evidence while the issue is resolved
 
-- User Registration
-- User Login
-- Password hashing with bcryptjs (12 salt rounds)
-- JWT Access Token generation (short-lived, kept in memory by the client)
-- Refresh-token sessions: httpOnly, `SameSite=Strict` cookie, rotated on every refresh, reuse detection, revoked on logout and deactivation
-- JWT Authentication Middleware (`authenticateUser`)
-- Role-Based Authorization Middleware (`authorizeRoles`)
-- Role-aware request context (`req.user.role`)
-- Bearer Token authentication
-- Protected API routes with granular role-based access control
-- Authenticated auth probe endpoint (`GET /api/v1/auth/me`)
-- Dedicated User Profile module (`GET /api/v1/users/me`)
-- Profile editing (`PATCH /api/v1/users/me`): username, email and password, confirmed with the current password; a new password ends every session
-- Sanitized user profile DTO (`UserResponseDto`)
-- Duplicate username detection
-- Duplicate email detection
+## For ward admins
 
-### Incident Management
+- Verify reports and assign field officers
+- A live dashboard: totals, reports per day, severity and category breakdowns, field officer workload
+- User management: make residents field officers or admins, deactivate accounts
+- Live server readings (database response, memory, event loop, connections, uptime)
 
-- Incident domain module
-- Create Incident API (`POST /api/v1/incidents`)
-- List Incidents API (`GET /api/v1/incidents`) with offset pagination, filtering, and deterministic ordering
-- Incident Detail API (`GET /api/v1/incidents/:id`) with 24-hex ObjectId validation and 404 handling
-- Incident Statistics API (`GET /api/v1/incidents/stats`, responder/admin) for the dashboard
-- Incident editing (`PATCH /api/v1/incidents/:id`): reporters edit open reports, the assigned responder triages severity and category, admins change anything; every edit is recorded in the history
-- Report verification (`PATCH /api/v1/incidents/:id/verification`): responders and admins verify or dismiss a report; a reporter's later edit sends it back for checking
-- Admin moderation (`DELETE /api/v1/incidents/:id`)
-- Geospatial queries: incidents in a map bounding box (`bbox`) or within a radius of a point (`lat`, `lng`, `radiusKm`) on a `2dsphere` index
-- Map clusters (`GET /api/v1/incidents/clusters?zoom=`): groups the incidents in view for any zoom level
-- Reporter notifications: `incident:progress` tells reporters live when their incident is assigned, verified, dismissed, started, resolved or reopened
-- Photo attachments: up to 5 JPEG / PNG / WebP photos per incident (5MB each), stored on local disk or a Docker volume
-- Protected incident reporting for authenticated users
-- Strict Zod request validation for incident creation and query parameters
-- Secure backend-managed incident defaults (`createdBy`, `status`, `severity`, `assignedTo`)
-- Incident persistence with MongoDB and optimized schema indexes
+## Issue categories
 
-### Security Features
-
-- Password hashes strictly excluded from all API responses and database transforms
-- JWT secrets and expiration fully environment-driven
-- Real-time role and active account (`isActive`) verification directly sourced from MongoDB during authentication
-- Rate-limiting protection via `express-rate-limit` (targeted auth limiter on login/register, general limiter on API routes)
-- Request body payload ceiling strictly enforced at 1MB to prevent DoS memory exhaustion (5MB for photo uploads)
-- Photo uploads checked by their file bytes rather than the declared type, stored under random names and served only to signed-in users; the web client strips EXIF metadata (such as GPS position) before uploading
-- Single database lookup optimization on canonical `/api/v1/users/me` endpoint
-- Fail-safe authorization error handling returning standardized `401 Unauthorized`, `403 Forbidden`, and `429 Too Many Requests` envelopes
-- Production startup refuses a missing `MONGODB_URI` or a weak / placeholder `JWT_ACCESS_SECRET`; database URIs are never logged
-- No token in Web Storage: the access token lives in memory; the refresh token is an httpOnly, `SameSite=Strict` cookie stored server-side only as a SHA-256 hash
-
-### Code Quality
-
-- ESLint
-- Prettier
-- Husky
-- lint-staged
-- Strict typing
-- Layered architecture (Controller → Service → Model)
+Roads & potholes · Garbage & waste · Streetlights · Water supply · Drainage & sewage · Stray animals · Trees · Other
 
 ---
 
+# 🧱 Engineering
+
+## Backend
+
+- Express + TypeScript (strict), layered Route → Controller → Service → Model
+- MongoDB with Mongoose; `2dsphere` index for radius search, bounding-box queries and server-side map clustering (each cluster carries its bounds so the map can fit them)
+- Zod validation on every request; standardized response envelopes; centralized error handling
+- JWT access tokens kept in memory by the client, plus refresh-token sessions in an httpOnly, `SameSite=Strict` cookie: rotated on every refresh, reuse detection, revoked on logout and deactivation
+- Role-based access control (resident, field officer, admin, stored as `citizen`, `responder`, `admin`)
+- Socket.IO for live updates: list and detail refreshes, assignment notices, reporter progress notices, admin system metrics. Broadcasts never include per-viewer fields
+- Atomic, race-safe updates: conditional `findOneAndUpdate` for status transitions, supporter counts and per-kind photo limits
+- Photo uploads checked by their file bytes, stored under random names, served only to signed-in users; the client strips EXIF (GPS) data first
+- Rate limiting, 1 MB body limit (5 MB for photos), Helmet CSP, production config checks
+- Structured logging with `LOG_LEVEL`; server faults log their stack, rejected requests log at `info`
+
 ## Frontend
 
-- React 18 + Vite
-- TypeScript
-- Tailwind CSS
-- Cyberpunk-inspired dashboard
-- Health status indicator
-- Sign in / registration with client-side validation
-- Session-aware navigation and role-protected routes (`/account`)
-- Incident reporting with a Leaflet map location picker
-- Incident list with URL-synced filters, pagination and an "Assigned to me" view for responders
-- Incident detail with map, history timeline, and role-aware actions (assign, start, resolve, reopen)
-- Incident map overview and "Reported by me" / "Assigned to me" views
-- Admin console for roles and account activation (`/admin/users`)
-- Live system readings for admins (`/admin/system`)
-- Profile and password editing (`/account`)
-- Verify / dismiss actions, verification badge and filter for incidents
-- Real-time updates over Socket.IO (live lists and detail pages, assignment notices, progress notices for reporters)
-- Live dashboard for responders and admins (`/dashboard`): status counts, reports per day, severity / category breakdowns, responder workload
-- Report editing (`/incidents/:id/edit`), severity / category triage and admin delete on the incident page
-- Photos on the report form and the incident page
-- Map view that clusters the incidents in the visible area as you pan and zoom
-- Radar scan on the map ("Scan near me": your location, with a 1, 5 or 25 km radius)
-- "Use my location" on the report form
+- React 18 + Vite + TypeScript + Tailwind CSS, TanStack Query, React Hook Form + Zod
+- Leaflet maps: location picker, clustered overview, "Issues near me"
+- Accessible, light civic design; works on phones
+
+## Quality
+
+- 170+ backend integration and unit tests against a real MongoDB (mongodb-memory-server)
+- Client unit tests (Vitest) and Playwright end-to-end tests for every main flow
+- ESLint, Prettier, Husky + lint-staged, GitHub Actions CI (quality gates, e2e, Docker build)
 
 ---
 
@@ -158,9 +116,9 @@ Detailed project documentation is available inside the **docs/** directory.
 ## Installation
 
 ```bash
-git clone https://github.com/Anmol-001/spidey-tracker.git
+git clone https://github.com/Anmol-001/spidey-tracker.git civicpulse
 
-cd SpideyTracker
+cd civicpulse
 
 npm install
 ```
@@ -185,6 +143,8 @@ MONGODB_URI=your_mongodb_connection_string
 JWT_ACCESS_SECRET=your_secure_secret
 
 JWT_ACCESS_EXPIRES_IN=15m
+
+LOG_LEVEL=info
 ```
 
 ---
@@ -205,13 +165,23 @@ npm run dev:client
 
 ### Create the first admin
 
-Registration only creates citizens. Register your account, then promote it from the command line:
+Registration only creates residents. Register your account, then promote it from the command line:
 
 ```bash
 npm run admin:promote --workspace=server -- you@example.com
 ```
 
-Admins can then grant `responder` / `admin` roles through `PATCH /api/v1/users/:id` (see [docs/05-api.md](docs/05-api.md) §5.2–5.4).
+Admins can then make other users field officers or admins on the Users page, or through `PATCH /api/v1/users/:id` (see [docs/05-api.md](docs/05-api.md) §5.2–5.4).
+
+### Upgrading a database from Spidey Tracker
+
+The default database name is now `civicpulse`. To keep using data stored by an earlier version, point `MONGODB_URI` at the old database (for example `.../spidey_tracker`) and run the migration once. It moves retired categories to `other`, adds support fields and tags existing photos as report photos; running it again changes nothing.
+
+```bash
+npm run db:migrate --workspace=server
+```
+
+The session cookie was renamed too, so everyone signs in again once after the upgrade.
 
 ---
 
@@ -231,6 +201,7 @@ Admins can then grant `responder` / `admin` roles through `PATCH /api/v1/users/:
 | npm test                                                  | Run backend and client test suites                                                           |
 | npm run test:e2e                                          | Build, then run the Playwright browser suite (first time: `npx playwright install chromium`) |
 | npm run admin:promote --workspace=server -- &lt;email&gt; | Promote a registered account to admin                                                        |
+| npm run db:migrate --workspace=server                     | Bring a database from an earlier version up to date (safe to repeat)                         |
 
 ---
 
@@ -276,7 +247,7 @@ Registers a new user.
 POST /api/v1/auth/login
 ```
 
-Authenticates a user, returns a JWT access token and sets the `spidey_refresh` session cookie (httpOnly).
+Authenticates a user, returns a JWT access token and sets the `refresh_token` session cookie (httpOnly).
 
 ---
 
@@ -370,12 +341,12 @@ Request Body
 
 ```json
 {
-  "title": "Bank robbery in progress",
-  "description": "Armed robbery reported at Financial District branch.",
-  "category": "crime",
-  "latitude": 40.7128,
-  "longitude": -74.006,
-  "address": "123 Wall St, New York, NY"
+  "title": "Deep pothole outside the bus depot",
+  "description": "Wide pothole in the left lane outside Kothrud depot; two-wheelers swerve around it.",
+  "category": "roads",
+  "latitude": 18.5074,
+  "longitude": 73.8077,
+  "address": "Kothrud Depot, Paud Road, Pune"
 }
 ```
 
@@ -387,16 +358,18 @@ Returns `201 Created`
   "message": "Incident reported successfully",
   "data": {
     "id": "66b1a2c3d4e5f6a7b8c9d0e2",
-    "title": "Bank robbery in progress",
-    "description": "Armed robbery reported at Financial District branch.",
-    "category": "crime",
+    "title": "Deep pothole outside the bus depot",
+    "description": "Wide pothole in the left lane outside Kothrud depot; two-wheelers swerve around it.",
+    "category": "roads",
     "severity": "medium",
     "status": "open",
-    "latitude": 40.7128,
-    "longitude": -74.006,
-    "address": "123 Wall St, New York, NY",
+    "latitude": 18.5074,
+    "longitude": 73.8077,
+    "address": "Kothrud Depot, Paud Road, Pune",
     "createdBy": "66b1a2c3d4e5f6a7b8c9d0e1",
     "assignedTo": null,
+    "supportCount": 0,
+    "supportedByMe": false,
     "createdAt": "2026-08-08T15:00:00.000Z",
     "updatedAt": "2026-08-08T15:00:00.000Z"
   }
@@ -412,10 +385,10 @@ Returns `201 Created`
 ### List Incidents
 
 ```http
-GET /api/v1/incidents?page=1&limit=20&status=open&severity=medium&category=crime
+GET /api/v1/incidents?page=1&limit=20&status=open&severity=medium&category=roads&sort=most_supported
 ```
 
-Protected endpoint to retrieve a paginated list of incidents sorted newest-first.
+Protected endpoint to retrieve a paginated list of incidents, newest first or most supported first.
 
 Requires
 
@@ -427,7 +400,8 @@ Query Parameters:
 
 - `page`: Page number (integer >= 1, default: `1`)
 - `limit`: Items per page (integer 1-100, default: `20`)
-- `category`: Optional filter (`crime`, `fire`, `accident`, `medical`, `natural_disaster`, `other`)
+- `sort`: `newest` (default) or `most_supported` (ties newest first)
+- `category`: Optional filter (`roads`, `garbage`, `streetlights`, `water_supply`, `drainage`, `stray_animals`, `trees`, `other`)
 - `severity`: Optional filter (`low`, `medium`, `high`, `critical`)
 - `status`: Optional filter (`open`, `in_progress`, `resolved`)
 - `bbox`: Optional map area `minLng,minLat,maxLng,maxLat` (may cross the antimeridian)
@@ -443,16 +417,18 @@ Returns `200 OK`
     "items": [
       {
         "id": "66b1a2c3d4e5f6a7b8c9d0e2",
-        "title": "Bank robbery in progress",
-        "description": "Armed robbery reported at Financial District branch.",
-        "category": "crime",
+        "title": "Deep pothole outside the bus depot",
+        "description": "Wide pothole in the left lane outside Kothrud depot; two-wheelers swerve around it.",
+        "category": "roads",
         "severity": "medium",
         "status": "open",
-        "latitude": 40.7128,
-        "longitude": -74.006,
-        "address": "123 Wall St, New York, NY",
+        "latitude": 18.5074,
+        "longitude": 73.8077,
+        "address": "Kothrud Depot, Paud Road, Pune",
         "createdBy": "66b1a2c3d4e5f6a7b8c9d0e1",
         "assignedTo": null,
+        "supportCount": 4,
+        "supportedByMe": true,
         "createdAt": "2026-08-08T15:00:00.000Z",
         "updatedAt": "2026-08-08T15:00:00.000Z"
       }
@@ -493,16 +469,18 @@ Returns `200 OK`
   "message": "Incident retrieved successfully",
   "data": {
     "id": "66b1a2c3d4e5f6a7b8c9d0e2",
-    "title": "Bank robbery in progress",
-    "description": "Armed robbery reported at Financial District branch.",
-    "category": "crime",
+    "title": "Deep pothole outside the bus depot",
+    "description": "Wide pothole in the left lane outside Kothrud depot; two-wheelers swerve around it.",
+    "category": "roads",
     "severity": "medium",
     "status": "open",
-    "latitude": 40.7128,
-    "longitude": -74.006,
-    "address": "123 Wall St, New York, NY",
+    "latitude": 18.5074,
+    "longitude": 73.8077,
+    "address": "Kothrud Depot, Paud Road, Pune",
     "createdBy": "66b1a2c3d4e5f6a7b8c9d0e1",
     "assignedTo": null,
+    "supportCount": 0,
+    "supportedByMe": false,
     "createdAt": "2026-08-08T15:00:00.000Z",
     "updatedAt": "2026-08-08T15:00:00.000Z"
   }
@@ -513,18 +491,21 @@ Returns `200 OK`
 
 ### More Incident Endpoints
 
-| Method | Path                                              | Who                                                       |
-| ------ | ------------------------------------------------- | --------------------------------------------------------- |
-| PATCH  | `/api/v1/incidents/:id`                           | Reporter (while open), assigned responder (triage), admin |
-| DELETE | `/api/v1/incidents/:id`                           | Admin                                                     |
-| PATCH  | `/api/v1/incidents/:id/assign`                    | Admin                                                     |
-| PATCH  | `/api/v1/incidents/:id/status`                    | Assigned responder, admin                                 |
-| PATCH  | `/api/v1/incidents/:id/verification`              | Responder, admin                                          |
-| GET    | `/api/v1/incidents/stats`                         | Responder, admin                                          |
-| GET    | `/api/v1/incidents/clusters`                      | Any signed-in user (map clusters for a zoom level)        |
-| POST   | `/api/v1/incidents/:id/attachments`               | Reporter, assigned responder, admin (raw image body)      |
-| GET    | `/api/v1/incidents/:id/attachments/:attachmentId` | Any signed-in user                                        |
-| DELETE | `/api/v1/incidents/:id/attachments/:attachmentId` | Uploader, admin                                           |
+| Method | Path                                                | Who                                                       |
+| ------ | --------------------------------------------------- | --------------------------------------------------------- |
+| PATCH  | `/api/v1/incidents/:id`                             | Reporter (while open), assigned responder (triage), admin |
+| DELETE | `/api/v1/incidents/:id`                             | Admin                                                     |
+| PATCH  | `/api/v1/incidents/:id/assign`                      | Admin                                                     |
+| PATCH  | `/api/v1/incidents/:id/status`                      | Assigned responder, admin                                 |
+| PATCH  | `/api/v1/incidents/:id/verification`                | Responder, admin                                          |
+| GET    | `/api/v1/incidents/stats`                           | Responder, admin                                          |
+| GET    | `/api/v1/incidents/clusters`                        | Any signed-in user (map clusters for a zoom level)        |
+| POST   | `/api/v1/incidents/:id/support`                     | Any signed-in user except the reporter ("me too")         |
+| DELETE | `/api/v1/incidents/:id/support`                     | Any signed-in user (withdraw support)                     |
+| POST   | `/api/v1/incidents/:id/attachments?kind=report`     | Reporter, assigned responder, admin (raw image body)      |
+| POST   | `/api/v1/incidents/:id/attachments?kind=resolution` | Assigned responder, admin; required before resolving      |
+| GET    | `/api/v1/incidents/:id/attachments/:attachmentId`   | Any signed-in user                                        |
+| DELETE | `/api/v1/incidents/:id/attachments/:attachmentId`   | Uploader, admin (resolution photos stay while resolved)   |
 
 Request and response details: [docs/05-api.md](docs/05-api.md) §6.
 
@@ -560,7 +541,7 @@ Domain Services (e.g. userService, incidentService)
 Sanitized DTO Response
 ```
 
-Sessions: login also sets the httpOnly `spidey_refresh` cookie. When the access token expires (a `401`, or the server closing the socket), the client calls `POST /api/v1/auth/refresh` once, stores the new access token in memory and retries; a reload restores the session the same way. See [docs/05-api.md](docs/05-api.md) §4.4 and §8.5.
+Sessions: login also sets the httpOnly `refresh_token` cookie. When the access token expires (a `401`, or the server closing the socket), the client calls `POST /api/v1/auth/refresh` once, stores the new access token in memory and retries; a reload restores the session the same way. See [docs/05-api.md](docs/05-api.md) §4.4 and §8.5.
 
 ---
 
@@ -624,10 +605,11 @@ Every sprint undergoes:
 - Sprint 6.2 – E2E Tests & Release Packaging
 - Sprint 6.3 – Map Clustering, Radar Scan & Reporter Notifications
 - Sprint 6.4 – Report Verification, System Metrics & Profile Editing
+- Sprint 7.0 – CivicPulse: civic categories and light design, "me too" support, proof photo to resolve, map fit to cluster bounds
 
 ## 📅 Planned
 
-Nothing scheduled: the v1 scope is complete. Ideas beyond v1 are listed in [docs/06-roadmap.md](docs/06-roadmap.md).
+Ideas beyond v1 are listed in [docs/06-roadmap.md](docs/06-roadmap.md).
 
 ---
 

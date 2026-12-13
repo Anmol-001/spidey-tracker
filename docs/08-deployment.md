@@ -1,6 +1,6 @@
 # 08 — Deployment & Operations
 
-Spidey Tracker ships as **one container**: the Express API, the Socket.IO gateway and the built React client are served from the same origin. MongoDB runs separately (a managed cluster such as Atlas, or the `mongo` service in `docker-compose.yml`).
+CivicPulse ships as **one container**: the Express API, the Socket.IO gateway and the built React client are served from the same origin. MongoDB runs separately (a managed cluster such as Atlas, or the `mongo` service in `docker-compose.yml`).
 
 ---
 
@@ -11,17 +11,17 @@ All configuration comes from environment variables, validated at startup (`serve
 - `MONGODB_URI` is missing, or
 - `JWT_ACCESS_SECRET` is shorter than 32 characters or still a placeholder value.
 
-| Variable                | Required   | Default                                    | Notes                                                                                                                                                 |
-| ----------------------- | ---------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`              | yes        | `development` (`production` in the image)  |                                                                                                                                                       |
-| `PORT`                  | no         | `5000`                                     |                                                                                                                                                       |
-| `MONGODB_URI`           | yes (prod) | `mongodb://127.0.0.1:27017/spidey_tracker` | Never commit it; never logged.                                                                                                                        |
-| `JWT_ACCESS_SECRET`     | yes        | —                                          | 32+ random characters, e.g. `openssl rand -hex 32`. Rotating it signs everyone out.                                                                   |
-| `JWT_ACCESS_EXPIRES_IN` | no         | `15m`                                      | Access-token lifetime. Sessions last 7 days of inactivity through the refresh cookie, so keep this short.                                             |
-| `CORS_ORIGIN`           | no         | `http://localhost:5173`                    | The public URL of the app. Same-origin deployments set it to their own URL.                                                                           |
-| `TRUST_PROXY`           | no         | `0`                                        | Reverse-proxy hops in front of the app. Set `1` behind one load balancer so rate limiting sees real client IPs. Never higher than the real hop count. |
-| `CLIENT_DIST_DIR`       | no         | unset (`/app/client/dist` in the image)    | When set, the server serves the built client and falls back to `index.html` for client routes.                                                        |
-| `UPLOADS_DIR`           | no         | `uploads` (`/app/uploads` in the image)    | Incident photos. Relative paths resolve from the working directory. Keep it on persistent storage and back it up with the database.                   |
+| Variable                | Required   | Default                                   | Notes                                                                                                                                                 |
+| ----------------------- | ---------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`              | yes        | `development` (`production` in the image) |                                                                                                                                                       |
+| `PORT`                  | no         | `5000`                                    |                                                                                                                                                       |
+| `MONGODB_URI`           | yes (prod) | `mongodb://127.0.0.1:27017/civicpulse`    | Never commit it; never logged.                                                                                                                        |
+| `JWT_ACCESS_SECRET`     | yes        | —                                         | 32+ random characters, e.g. `openssl rand -hex 32`. Rotating it signs everyone out.                                                                   |
+| `JWT_ACCESS_EXPIRES_IN` | no         | `15m`                                     | Access-token lifetime. Sessions last 7 days of inactivity through the refresh cookie, so keep this short.                                             |
+| `CORS_ORIGIN`           | no         | `http://localhost:5173`                   | The public URL of the app. Same-origin deployments set it to their own URL.                                                                           |
+| `TRUST_PROXY`           | no         | `0`                                       | Reverse-proxy hops in front of the app. Set `1` behind one load balancer so rate limiting sees real client IPs. Never higher than the real hop count. |
+| `CLIENT_DIST_DIR`       | no         | unset (`/app/client/dist` in the image)   | When set, the server serves the built client and falls back to `index.html` for client routes.                                                        |
+| `UPLOADS_DIR`           | no         | `uploads` (`/app/uploads` in the image)   | Incident photos. Relative paths resolve from the working directory. Keep it on persistent storage and back it up with the database.                   |
 
 ---
 
@@ -40,14 +40,14 @@ Data lives in two volumes: `mongo-data` (database) and `uploads` (incident photo
 ## 3. Run the Image Against an External Database
 
 ```bash
-docker build -t spidey-tracker .
+docker build -t civicpulse .
 docker run -d -p 5000:5000 \
   -e MONGODB_URI="mongodb+srv://…" \
   -e JWT_ACCESS_SECRET="…" \
   -e CORS_ORIGIN="https://tracker.example.com" \
   -e TRUST_PROXY=1 \
-  -v spidey-uploads:/app/uploads \
-  spidey-tracker
+  -v civicpulse-uploads:/app/uploads \
+  civicpulse
 ```
 
 Without the volume, photos are lost whenever the container is replaced.
@@ -85,7 +85,7 @@ The image's `HEALTHCHECK` calls `/health/ready`. If MongoDB is unreachable at st
 - Forward WebSocket upgrades on `/socket.io/` (e.g. nginx `proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`).
 - Terminate TLS at the proxy and set `TRUST_PROXY` to the number of proxies.
 - Allow request bodies of at least 5 MB: photo uploads go up to 5 MB, and nginx rejects anything over 1 MB by default (`client_max_body_size 6m;`).
-- **Serve over HTTPS.** In production the session cookie (`spidey_refresh`) is `Secure`: browsers only keep it over HTTPS (and on `http://localhost`, which is why the compose stack works). On plain HTTP users would be signed out on every reload.
+- **Serve over HTTPS.** In production the session cookie (`refresh_token`) is `Secure`: browsers only keep it over HTTPS (and on `http://localhost`, which is why the compose stack works). On plain HTTP users would be signed out on every reload.
 - Keep the client and API on one site (the image serves both from one origin). The session cookie is `SameSite=Strict`, so a client hosted on another site never receives it.
 - Socket.IO uses in-memory rooms: run **one** app instance, or add the Socket.IO Redis adapter before scaling out horizontally.
 

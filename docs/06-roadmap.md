@@ -1,7 +1,7 @@
 # Project Milestone Roadmap
 
 ```
-Sprint 1: Foundation ──> Sprint 2: Auth ──> Sprint 3: Incidents & UI ──> Sprint 4: Real-time ──> Sprint 5: Production, Sessions & Dashboard ──> Sprint 6: Editing, Geo, Photos, E2E, Map Clustering & Verification
+Sprint 1: Foundation ──> Sprint 2: Auth ──> Sprint 3: Incidents & UI ──> Sprint 4: Real-time ──> Sprint 5: Production, Sessions & Dashboard ──> Sprint 6: Editing, Geo, Photos, E2E, Map Clustering & Verification ──> Sprint 7: CivicPulse
 ```
 
 Sprint-by-sprint detail lives in `PROJECT_PROGRESS.md` and `CHANGELOG.md`.
@@ -22,5 +22,8 @@ Sprint-by-sprint detail lives in `PROJECT_PROGRESS.md` and `CHANGELOG.md`.
 | **Sprint 6.2**      | **E2E & Release Packaging**           | **COMPLETE ✅** | Playwright suite in CI, tag-driven release workflow (GHCR image + GitHub release).                                                                                                                       |
 | **Sprint 6.3**      | **Clustering, Radar & Notifications** | **COMPLETE ✅** | `GET /incidents/clusters` and a clustered map, radar scan ("Scan near me" with a 1 / 5 / 25 km radius), "Use my location" on the report form, live `incident:progress` notices for reporters.            |
 | **Sprint 6.4**      | **Verification, Metrics & Profile**   | **COMPLETE ✅** | Responders and admins verify or dismiss reports, live system metrics for admins (`system:metrics`, `/admin/system`), users edit their username, email and password.                                      |
+| **Sprint 7.0**      | **CivicPulse**                        | **COMPLETE ✅** | Rebrand to civic issue reporting for Indian cities: civic categories, light design, "me too" support with sort by support, proof photo required to resolve, map fitted to cluster bounds, migration CLI. |
+
+**Next (CivicPulse):** AI-assisted triage (category and severity suggested from the description and photo), duplicate detection from location and text similarity, reports in Hindi and Marathi, ward boundaries with a public status page per ward, target resolution times per category.
 
 **Status:** the PRD's v1 scope is complete, including the verification status, admin health metrics / telemetry streaming and profile management added in Sprint 6.4. The PRD does not define "telemetry streaming"; it was built as a live stream of server health for admins. Not scheduled: running more than one app instance (needs the Socket.IO Redis adapter), object storage for photos, notifications outside the app.

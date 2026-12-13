@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "f8f53e9f-c8c5-45c0-814a-e49314e450d4",
-    "name": "🕷️ Spidey Tracker API",
-    "description": "Production-grade Postman collection for Spidey Tracker API. Contains Health, Authentication, User and Incident requests (through Sprint 6.2).",
+    "name": "CivicPulse API",
+    "description": "Postman collection for the CivicPulse API. Contains Health, Authentication, User and Incident (issue) requests (through Sprint 7.0).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -116,7 +116,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"PeterParker\",\n  \"email\": \"peter.parker@dailybugle.com\",\n  \"password\": \"Spider@123\"\n}",
+              "raw": "{\n  \"username\": \"AshaRao\",\n  \"email\": \"asha.rao@example.in\",\n  \"password\": \"Civic@1234\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -171,7 +171,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"peter.parker@dailybugle.com\",\n  \"password\": \"Spider@123\"\n}",
+              "raw": "{\n  \"email\": \"asha.rao@example.in\",\n  \"password\": \"Civic@1234\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -183,7 +183,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "{{apiVersion}}", "auth", "login"]
             },
-            "description": "Authenticates user credentials and returns a 15-minute JWT access token (stored as `accessToken` in the Postman environment). Also sets the httpOnly `spidey_refresh` session cookie, which Postman keeps in its cookie jar for the refresh and logout requests."
+            "description": "Authenticates user credentials and returns a 15-minute JWT access token (stored as `accessToken` in the Postman environment). Also sets the httpOnly `refresh_token` session cookie, which Postman keeps in its cookie jar for the refresh and logout requests."
           },
           "response": []
         },
@@ -264,7 +264,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "{{apiVersion}}", "auth", "refresh"]
             },
-            "description": "Exchanges the `spidey_refresh` cookie (set by login) for a new access token and rotates the cookie. No body and no Authorization header. Run **POST /auth/login** first; `401 Session expired` means the cookie is missing, expired or revoked. Reusing an already-rotated cookie more than 30 s later revokes the whole session."
+            "description": "Exchanges the `refresh_token` cookie (set by login) for a new access token and rotates the cookie. No body and no Authorization header. Run **POST /auth/login** first; `401 Session expired` means the cookie is missing, expired or revoked. Reusing an already-rotated cookie more than 30 s later revokes the whole session."
           },
           "response": []
         },
@@ -293,7 +293,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "{{apiVersion}}", "auth", "logout"]
             },
-            "description": "Revokes the session behind the `spidey_refresh` cookie and clears it. Always `204`, even without a cookie. Access tokens already issued stay valid until they expire (15 min)."
+            "description": "Revokes the session behind the `refresh_token` cookie and clears it. Always `204`, even without a cookie. Access tokens already issued stay valid until they expire (15 min)."
           },
           "response": []
         }
@@ -394,7 +394,7 @@
             "description": "Change the signed-in user's username, email and/or newPassword. currentPassword is required. A new password ends every session.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"Spider@123\",\n  \"username\": \"peterparker\"\n}",
+              "raw": "{\n  \"currentPassword\": \"Civic@1234\",\n  \"username\": \"asharao\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -533,14 +533,14 @@
                   "    const response = pm.response.json();",
                   "    pm.expect(response.success).to.be.true;",
                   "    pm.expect(response.data).to.have.property(\"id\");",
-                  "    pm.expect(response.data.title).to.eql(\"Bank robbery in progress\");",
-                  "    pm.expect(response.data.category).to.eql(\"crime\");",
+                  "    pm.expect(response.data.title).to.eql(\"Deep pothole outside the bus depot\");",
+                  "    pm.expect(response.data.category).to.eql(\"roads\");",
                   "    pm.expect(response.data.status).to.eql(\"open\");",
                   "    pm.expect(response.data.severity).to.eql(\"medium\");",
                   "    pm.expect(response.data.assignedTo).to.be.null;",
                   "    pm.expect(response.data).to.have.property(\"createdBy\");",
-                  "    pm.expect(response.data.latitude).to.eql(40.7128);",
-                  "    pm.expect(response.data.longitude).to.eql(-74.006);",
+                  "    pm.expect(response.data.latitude).to.eql(18.5074);",
+                  "    pm.expect(response.data.longitude).to.eql(73.8077);",
                   "});"
                 ],
                 "type": "text/javascript"
@@ -568,7 +568,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Bank robbery in progress\",\n  \"description\": \"Armed robbery reported at Financial District branch.\",\n  \"category\": \"crime\",\n  \"latitude\": 40.7128,\n  \"longitude\": -74.006,\n  \"address\": \"123 Wall St, New York, NY\"\n}",
+              "raw": "{\n  \"title\": \"Deep pothole outside the bus depot\",\n  \"description\": \"Wide pothole in the left lane outside Kothrud depot; two-wheelers swerve around it.\",\n  \"category\": \"roads\",\n  \"latitude\": 18.5074,\n  \"longitude\": 73.8077,\n  \"address\": \"Kothrud Depot, Paud Road, Pune\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -643,8 +643,8 @@
                 },
                 {
                   "key": "category",
-                  "value": "crime",
-                  "description": "Optional category filter (crime, fire, accident, medical, natural_disaster, other)",
+                  "value": "roads",
+                  "description": "Optional category filter (roads, garbage, streetlights, water_supply, drainage, stray_animals, trees, other)",
                   "disabled": true
                 },
                 {
@@ -667,13 +667,13 @@
                 },
                 {
                   "key": "lat",
-                  "value": "40.7128",
+                  "value": "18.5074",
                   "description": "Radius search centre latitude (with lng and radiusKm)",
                   "disabled": true
                 },
                 {
                   "key": "lng",
-                  "value": "-74.006",
+                  "value": "73.8077",
                   "description": "Radius search centre longitude (with lat and radiusKm)",
                   "disabled": true
                 },
@@ -854,6 +854,92 @@
           "response": []
         },
         {
+          "name": "POST /incidents/:id/support",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Support count returned\", function () {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.expect(data.supportCount).to.be.a(\"number\");",
+                  "    pm.expect(data.supportedByMe).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/{{incidentId}}/support",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "incidents", "{{incidentId}}", "support"]
+            },
+            "description": "Backs the issue (\"me too\"). Each user counts once; repeating changes nothing. The reporter gets 400, resolved issues 409. Sign in as a user other than the reporter first."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /incidents/:id/support",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Support count returned\", function () {",
+                  "    const data = pm.response.json().data;",
+                  "    pm.expect(data.supportCount).to.be.a(\"number\");",
+                  "    pm.expect(data.supportedByMe).to.eql(false);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/{{incidentId}}/support",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "incidents", "{{incidentId}}", "support"]
+            },
+            "description": "Withdraws the signed-in user's support. Withdrawing support never given changes nothing."
+          },
+          "response": []
+        },
+        {
           "name": "PATCH /incidents/:id",
           "event": [
             {
@@ -866,7 +952,7 @@
                   "",
                   "pm.test(\"Edit applied and recorded in history\", function () {",
                   "    const data = pm.response.json().data;",
-                  "    pm.expect(data.address).to.eql(\"125 Wall St, New York, NY\");",
+                  "    pm.expect(data.address).to.eql(\"Kothrud Depot gate 2, Paud Road, Pune\");",
                   "    const entry = data.history.at(-1);",
                   "    pm.expect(entry.action).to.eql(\"updated\");",
                   "    pm.expect(entry.fields).to.include(\"address\");",
@@ -897,7 +983,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"description\": \"Armed robbery reported at Financial District branch. Suspects left in a grey van.\",\n  \"address\": \"125 Wall St, New York, NY\"\n}",
+              "raw": "{\n  \"description\": \"Wide pothole in the left lane outside Kothrud depot; it now fills with water when it rains.\",\n  \"address\": \"Kothrud Depot gate 2, Paud Road, Pune\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -961,9 +1047,16 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/{{incidentId}}/attachments",
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/{{incidentId}}/attachments?kind=report",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "{{apiVersion}}", "incidents", "{{incidentId}}", "attachments"]
+              "path": ["api", "{{apiVersion}}", "incidents", "{{incidentId}}", "attachments"],
+              "query": [
+                {
+                  "key": "kind",
+                  "value": "report",
+                  "description": "`report` (the problem, default) or `resolution` (the finished work, assigned field officer or admin; required before resolving)"
+                }
+              ]
             },
             "description": "Attach a photo: choose a JPEG, PNG or WebP file (max 5 MB) as the binary body. The reporter, the assigned responder and admins can add photos, up to 5 per incident. The format is read from the file's bytes (415 if it is not an image); 413 over 5 MB; 409 at the limit. Returns the updated incident and stores the new attachment's id in {{attachmentId}}."
           },

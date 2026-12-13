@@ -149,7 +149,7 @@ interface ApiResponse<T = unknown> {
 - **Success Response `200 OK`**:
 
 ```
-Set-Cookie: spidey_refresh=<opaque token>; Max-Age=604800; Path=/api/v1/auth; HttpOnly; SameSite=Strict
+Set-Cookie: refresh_token=<opaque token>; Max-Age=604800; Path=/api/v1/auth; HttpOnly; SameSite=Strict
             (plus "; Secure" when NODE_ENV=production)
 ```
 
@@ -208,7 +208,7 @@ The refresh token never appears in a response body. Use `GET /api/v1/users/me` f
 
 - **Method**: `POST`
 - **Route**: `/api/v1/auth/refresh`
-- **Description**: Exchanges the `spidey_refresh` cookie for a new access token. Every call **rotates** the cookie: a new refresh token valid for 7 days replaces the old one, so a session stays alive while it is used and ends after 7 idle days.
+- **Description**: Exchanges the `refresh_token` cookie for a new access token. Every call **rotates** the cookie: a new refresh token valid for 7 days replaces the old one, so a session stays alive while it is used and ends after 7 idle days.
 - **Request**: no body and no `Authorization` header; the browser sends the cookie (same-site requests only). Clients call it with credentials included (`withCredentials` / `credentials: 'include'`).
 - **Success Response `200 OK`** (with a `Set-Cookie` header carrying the new refresh token):
 
@@ -234,7 +234,7 @@ The refresh token never appears in a response body. Use `GET /api/v1/users/me` f
 - **Method**: `POST`
 - **Route**: `/api/v1/auth/logout`
 - **Description**: Ends the current session: revokes every refresh token of the session the cookie belongs to and clears the cookie. Needs no access token, so it works after the access token has expired. Idempotent.
-- **Success Response**: `204 No Content`, with a `Set-Cookie` header that clears `spidey_refresh`.
+- **Success Response**: `204 No Content`, with a `Set-Cookie` header that clears `refresh_token`.
 
 ---
 
@@ -292,7 +292,7 @@ The refresh token never appears in a response body. Use `GET /api/v1/users/me` f
 ```json
 {
   "currentPassword": "StrongPassword123!",
-  "username": "spiderman",
+  "username": "asha_rao",
   "email": "peter@dailybugle.com",
   "newPassword": "EvenStronger456!"
 }
@@ -330,7 +330,7 @@ The refresh token never appears in a response body. Use `GET /api/v1/users/me` f
     "items": [
       {
         "id": "66b1a2c3d4e5f6a7b8c9d0f1",
-        "username": "peter_p",
+        "username": "aarav_shah",
         "email": "peter@dailybugle.test",
         "role": "responder",
         "isActive": true,
@@ -412,12 +412,12 @@ The script sets `role: admin` and `isActive: true`, and exits non-zero if the da
 
 ```json
 {
-  "title": "Bank robbery in progress",
-  "description": "Armed robbery reported at Financial District branch.",
-  "category": "crime",
-  "latitude": 40.7128,
-  "longitude": -74.006,
-  "address": "123 Wall St, New York, NY"
+  "title": "Deep pothole outside the bus depot",
+  "description": "Wide pothole in the left lane outside Kothrud depot; two-wheelers swerve around it.",
+  "category": "roads",
+  "latitude": 18.5074,
+  "longitude": 73.8077,
+  "address": "Kothrud Depot, Paud Road, Pune"
 }
 ```
 
@@ -436,17 +436,19 @@ The script sets `role: admin` and `isActive: true`, and exits non-zero if the da
   "message": "Incident reported successfully",
   "data": {
     "id": "66b1a2c3d4e5f6a7b8c9d0e2",
-    "title": "Bank robbery in progress",
-    "description": "Armed robbery reported at Financial District branch.",
-    "category": "crime",
+    "title": "Deep pothole outside the bus depot",
+    "description": "Wide pothole in the left lane outside Kothrud depot; two-wheelers swerve around it.",
+    "category": "roads",
     "severity": "medium",
     "status": "open",
     "verification": "unverified",
-    "latitude": 40.7128,
-    "longitude": -74.006,
-    "address": "123 Wall St, New York, NY",
+    "latitude": 18.5074,
+    "longitude": 73.8077,
+    "address": "Kothrud Depot, Paud Road, Pune",
     "createdBy": "66b1a2c3d4e5f6a7b8c9d0e1",
     "assignedTo": null,
+    "supportCount": 0,
+    "supportedByMe": false,
     "createdAt": "2026-08-08T15:00:00.000Z",
     "updatedAt": "2026-08-08T15:00:00.000Z"
   }
@@ -488,14 +490,15 @@ The script sets `role: admin` and `isActive: true`, and exits non-zero if the da
 
 - **Method**: `GET`
 - **Route**: `/api/v1/incidents`
-- **Purpose**: Query and retrieve a paginated list of incidents sorted newest-first.
+- **Purpose**: Query and retrieve a paginated list of incidents, newest first unless `sort` says otherwise. Each item carries `supportCount` and, for the caller, `supportedByMe`; the supporter list itself is never returned.
 - **Authentication**: Required (`authenticateUser` middleware; accessible by `citizen`, `responder`, `admin`).
 - **Request Headers**:
   - `Authorization: Bearer <access_token>`
 - **Query Parameters**:
   - `page` (optional): Page number, positive integer >= 1 (default: `1`).
   - `limit` (optional): Page size, integer between 1 and 100 (default: `20`, max: `100`).
-  - `category` (optional): Filter by incident category (`crime`, `fire`, `accident`, `medical`, `natural_disaster`, `other`).
+  - `sort` (optional): `newest` (default) or `most_supported` (most supporters first, ties newest first).
+  - `category` (optional): Filter by incident category (`roads`, `garbage`, `streetlights`, `water_supply`, `drainage`, `stray_animals`, `trees`, `other`). These are the civic issue types; the list lives in `incident.constants.ts`, the backend's one white-label point.
   - `severity` (optional): Filter by incident severity (`low`, `medium`, `high`, `critical`).
   - `status` (optional): Filter by incident status (`open`, `in_progress`, `resolved`).
   - `verification` (optional): Filter by verification (`unverified`, `verified`, `dismissed`).
@@ -515,17 +518,19 @@ The script sets `role: admin` and `isActive: true`, and exits non-zero if the da
     "items": [
       {
         "id": "66b1a2c3d4e5f6a7b8c9d0e2",
-        "title": "Bank robbery in progress",
-        "description": "Armed robbery reported at Financial District branch.",
-        "category": "crime",
+        "title": "Deep pothole outside the bus depot",
+        "description": "Wide pothole in the left lane outside Kothrud depot; two-wheelers swerve around it.",
+        "category": "roads",
         "severity": "medium",
         "status": "open",
         "verification": "unverified",
-        "latitude": 40.7128,
-        "longitude": -74.006,
-        "address": "123 Wall St, New York, NY",
+        "latitude": 18.5074,
+        "longitude": 73.8077,
+        "address": "Kothrud Depot, Paud Road, Pune",
         "createdBy": "66b1a2c3d4e5f6a7b8c9d0e1",
         "assignedTo": null,
+        "supportCount": 4,
+        "supportedByMe": true,
         "createdAt": "2026-08-08T15:00:00.000Z",
         "updatedAt": "2026-08-08T15:00:00.000Z"
       }
@@ -581,23 +586,25 @@ The script sets `role: admin` and `isActive: true`, and exits non-zero if the da
   "message": "Incident retrieved successfully",
   "data": {
     "id": "66b1a2c3d4e5f6a7b8c9d0e2",
-    "title": "Bank robbery in progress",
-    "description": "Armed robbery reported at Financial District branch.",
-    "category": "crime",
+    "title": "Deep pothole outside the bus depot",
+    "description": "Wide pothole in the left lane outside Kothrud depot; two-wheelers swerve around it.",
+    "category": "roads",
     "severity": "medium",
     "status": "open",
     "verification": "unverified",
-    "latitude": 40.7128,
-    "longitude": -74.006,
-    "address": "123 Wall St, New York, NY",
+    "latitude": 18.5074,
+    "longitude": 73.8077,
+    "address": "Kothrud Depot, Paud Road, Pune",
     "createdBy": "66b1a2c3d4e5f6a7b8c9d0e1",
     "assignedTo": null,
+    "supportCount": 0,
+    "supportedByMe": false,
     "history": [],
     "attachments": [],
     "users": {
       "66b1a2c3d4e5f6a7b8c9d0e1": {
         "id": "66b1a2c3d4e5f6a7b8c9d0e1",
-        "username": "peter_p",
+        "username": "aarav_shah",
         "role": "citizen"
       }
     },
@@ -714,7 +721,7 @@ _(Other incident fields omitted for brevity.)_
 | From          | To            | Who                       | Extra rule                |
 | ------------- | ------------- | ------------------------- | ------------------------- |
 | `open`        | `in_progress` | admin, assigned responder | Incident must be assigned |
-| `in_progress` | `resolved`    | admin, assigned responder | —                         |
+| `in_progress` | `resolved`    | admin, assigned responder | Needs a resolution photo  |
 | `resolved`    | `open`        | admin only (reopen)       | Assignee is kept          |
 
 Any other transition (including same-status) is rejected with `409`.
@@ -727,7 +734,7 @@ Any other transition (including same-status) is rejected with `409`.
   - `401 UNAUTHORIZED`: Missing or invalid token.
   - `403 FORBIDDEN`: Citizen caller; responder not assigned to the incident; or non-admin reopening a resolved incident.
   - `404 NOT_FOUND`: Incident not found.
-  - `409 CONFLICT`: Invalid transition, unassigned incident moved to `in_progress`, or concurrent modification.
+  - `409 CONFLICT`: Invalid transition, unassigned incident moved to `in_progress`, resolving without a resolution photo (`Add a photo of the finished work before marking this incident resolved`, see 6.9), or concurrent modification.
 
 ---
 
@@ -747,11 +754,13 @@ Any other transition (including same-status) is rejected with `409`.
   "byStatus": { "open": 2, "in_progress": 2, "resolved": 2 },
   "bySeverity": { "low": 1, "medium": 3, "high": 1, "critical": 1 },
   "byCategory": {
-    "crime": 0,
-    "fire": 2,
-    "accident": 0,
-    "medical": 1,
-    "natural_disaster": 0,
+    "roads": 2,
+    "garbage": 1,
+    "streetlights": 0,
+    "water_supply": 0,
+    "drainage": 0,
+    "stray_animals": 0,
+    "trees": 0,
     "other": 3
   },
   "unassigned": 1,
@@ -795,7 +804,7 @@ Any other transition (including same-status) is rejected with `409`.
 ```json
 {
   "severity": "critical",
-  "category": "fire"
+  "category": "drainage"
 }
 ```
 
@@ -825,11 +834,12 @@ Any other transition (including same-status) is rejected with `409`.
 
 ### 6.9 Photo Attachments
 
-Up to **5** photos per incident, **5 MB** each, JPEG, PNG or WebP. Files are stored under `UPLOADS_DIR` (see `docs/08-deployment.md`); MongoDB keeps their metadata in `incident.attachments`:
+Photos come in two kinds: `report` photos show the problem, `resolution` photos show the finished work. Each kind allows up to **5** photos, **5 MB** each, JPEG, PNG or WebP, so report photos can never use up the room for a resolution photo. Files are stored under `UPLOADS_DIR` (see `docs/08-deployment.md`); MongoDB keeps their metadata in `incident.attachments`:
 
 ```json
 {
   "id": "3f0d1c8e-2a4b-4c6d-9e8f-0a1b2c3d4e5f",
+  "kind": "report",
   "contentType": "image/jpeg",
   "size": 482113,
   "uploadedBy": "66b1a2c3d4e5f6a7b8c9d0e1",
@@ -837,15 +847,17 @@ Up to **5** photos per incident, **5 MB** each, JPEG, PNG or WebP. Files are sto
 }
 ```
 
-| Method   | Route                                             | Who                                 | Success               |
-| -------- | ------------------------------------------------- | ----------------------------------- | --------------------- |
-| `POST`   | `/api/v1/incidents/:id/attachments`               | Reporter, assigned responder, admin | `201` incident detail |
-| `GET`    | `/api/v1/incidents/:id/attachments/:attachmentId` | Any authenticated user              | `200` the image bytes |
-| `DELETE` | `/api/v1/incidents/:id/attachments/:attachmentId` | Uploader, admin                     | `200` incident detail |
+| Method   | Route                                               | Who                                   | Success               |
+| -------- | --------------------------------------------------- | ------------------------------------- | --------------------- |
+| `POST`   | `/api/v1/incidents/:id/attachments?kind=report`     | Reporter, assigned responder, admin   | `201` incident detail |
+| `POST`   | `/api/v1/incidents/:id/attachments?kind=resolution` | Assigned responder, admin, unresolved | `201` incident detail |
+| `GET`    | `/api/v1/incidents/:id/attachments/:attachmentId`   | Any authenticated user                | `200` the image bytes |
+| `DELETE` | `/api/v1/incidents/:id/attachments/:attachmentId`   | Uploader, admin (see below)           | `200` incident detail |
 
+- **Kind**: `kind` defaults to `report`. Resolving an incident (6.5) requires at least one `resolution` photo. While the incident is resolved, its resolution photos cannot be removed and no new ones can be added; reopening it allows both again. Photos stored before kinds existed count as `report`.
 - **Upload**: the request body is the raw image with `Content-Type: image/jpeg`, `image/png` or `image/webp` (no multipart). The server identifies the format from the file's magic bytes, never from the header, and stores it under a random UUID. The web client re-encodes photos to JPEG (max 2048 px) before uploading, which removes EXIF metadata such as GPS position.
 - **Download**: requires the Bearer token (the web client fetches it as a blob). Responses carry the stored `Content-Type` and `Cache-Control: private, max-age=31536000, immutable` (an attachment ID never changes content).
-- **Errors**: `400` malformed IDs; `401`; `403` (not allowed to add / remove); `404` incident or photo not found; `409 CONFLICT` `An incident can have at most 5 photos`; `413 PAYLOAD_TOO_LARGE` over 5 MB; `415 UNSUPPORTED_MEDIA_TYPE` when the body is not a JPEG, PNG or WebP image.
+- **Errors**: `400` malformed IDs; `401`; `403` (not allowed to add / remove); `404` incident or photo not found; `409 CONFLICT` when the kind's limit is reached (`An incident can have at most 5 report photos` / `... photos of the finished work`), or for resolution photos on a resolved incident; `413 PAYLOAD_TOO_LARGE` over 5 MB; `415 UNSUPPORTED_MEDIA_TYPE` when the body is not a JPEG, PNG or WebP image.
 - Upload and removal emit `incident:updated`.
 
 ### 6.10 Map Clusters
@@ -856,18 +868,25 @@ Up to **5** photos per incident, **5 MB** each, JPEG, PNG or WebP. Files are sto
 - **Authentication**: Required (any role).
 - **Query Parameters** (strict):
   - `zoom` (required): map zoom level, an integer from 0 to 22. From zoom **17** (street level) every incident is its own cluster.
-  - `status`, `verification`, `severity`, `category`, `assignedTo`, `createdBy`, `bbox`, and `lat` + `lng` + `radiusKm`: as in 6.2. The web client sends its visible area as `bbox`. During a radar scan it also sends the user's position with a 1, 5 or 25 km radius.
+  - `status`, `verification`, `severity`, `category`, `assignedTo`, `createdBy`, `bbox`, and `lat` + `lng` + `radiusKm`: as in 6.2. The web client sends its visible area as `bbox`. During an "Issues near me" search it also sends the user's position with a 1, 5 or 25 km radius.
 - **Success Response `200 OK`** (message `Incident clusters retrieved successfully`):
 
 ```json
 {
   "clusters": [
-    { "latitude": 40.71281, "longitude": -74.00597, "count": 3, "incident": null },
     {
-      "latitude": 40.6782,
-      "longitude": -73.9442,
+      "latitude": 18.52031,
+      "longitude": 73.85612,
+      "count": 3,
+      "bounds": { "south": 18.5198, "west": 73.8556, "north": 18.5209, "east": 73.8567 },
+      "incident": null
+    },
+    {
+      "latitude": 18.5074,
+      "longitude": 73.8077,
       "count": 1,
-      "incident": { "id": "66b1a2c3d4e5f6a7b8c9d0e2", "title": "Car fire", "status": "open" }
+      "bounds": { "south": 18.5074, "west": 73.8077, "north": 18.5074, "east": 73.8077 },
+      "incident": { "id": "66b1a2c3d4e5f6a7b8c9d0e2", "title": "Deep pothole", "status": "open" }
     }
   ],
   "total": 4
@@ -876,6 +895,7 @@ Up to **5** photos per incident, **5 MB** each, JPEG, PNG or WebP. Files are sto
 
 - **Fields**:
   - `latitude` / `longitude`: the average position of the incidents in the cluster.
+  - `bounds`: the smallest box holding every incident in the cluster. The web client fits its first view to the union of all bounds, so incidents that share one cluster at country zoom (a whole city) still open at city zoom, and clicking a cluster zooms to its bounds.
   - `incident`: the incident's `id`, `title` and `status` when `count` is 1; otherwise `null`. Zooming in splits the cluster.
   - `clusters`: largest first, at most **500**. `total` counts every matching incident, including any in clusters past the cap.
 - **Error Responses**:
@@ -907,6 +927,30 @@ Up to **5** photos per incident, **5 MB** each, JPEG, PNG or WebP. Files are sto
 - **Success Response `200 OK`**: Incident detail DTO with message `Incident verification updated successfully`; emits `incident:updated`, and `incident:progress` to the reporter.
 - **Error Responses**: `400 BAD_REQUEST` (malformed ID, invalid value), `401 UNAUTHORIZED`, `403 FORBIDDEN` (citizen caller), `404 NOT_FOUND`.
 
+### 6.12 Support a Report ("Me too")
+
+- **Methods**: `POST` (back the incident) and `DELETE` (withdraw)
+- **Route**: `/api/v1/incidents/:id/support`
+- **Purpose**: Lets people affected by the same problem back an existing report instead of filing a duplicate. The count is public; `GET /incidents?sort=most_supported` ranks by it.
+- **Authentication**: Required (any role). The reporter cannot back their own report.
+- **Rules**:
+  - Each user counts once. Repeating `POST`, or a `DELETE` by someone who never supported, changes nothing and still returns `200`.
+  - Resolved incidents cannot be backed; existing support stays.
+  - Supporting is not an edit: `updatedAt` and `history` are unchanged.
+  - Updates are atomic (conditional `$push` / `$pull` with `$inc`), so concurrent supporters are counted exactly.
+- **Success Response `200 OK`** (messages `Support recorded` / `Support withdrawn`):
+
+```json
+{
+  "id": "66b1a2c3d4e5f6a7b8c9d0e2",
+  "supportCount": 4,
+  "supportedByMe": true
+}
+```
+
+- **Events**: emits `incident:updated` with the new `supportCount`. Broadcast payloads never include `supportedByMe`, which describes the requester, not the recipient.
+- **Error Responses**: `400 BAD_REQUEST` (malformed ID, or the caller reported the incident: `You reported this incident, so it already counts you`), `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 CONFLICT` (`Resolved incidents cannot be supported`).
+
 ---
 
 ## 7. Role-Based Access Control (RBAC)
@@ -915,7 +959,7 @@ Role-based authorization is enforced declaratively across protected routes via t
 
 ### 7.1 Supported Roles
 
-- `citizen` — Standard user role with permissions to report sightings/incidents and view public data.
+- `citizen` — Resident: reports issues, backs other reports ("me too") and follows their progress.
 - `responder` — Emergency response personnel authorized to triage and update incident statuses.
 - `admin` — System administrator with complete operational and administrative privileges.
 
@@ -970,7 +1014,7 @@ Global request body parsing limit is strictly capped at **1MB** (`1mb`) for JSON
 
 ### 8.5 Sessions (Refresh Tokens)
 
-- **Two tokens**: a short-lived JWT access token sent as `Authorization: Bearer` (kept in memory by the web client, never in `localStorage` / `sessionStorage`), and an opaque 256-bit refresh token in the `spidey_refresh` cookie.
+- **Two tokens**: a short-lived JWT access token sent as `Authorization: Bearer` (kept in memory by the web client, never in `localStorage` / `sessionStorage`), and an opaque 256-bit refresh token in the `refresh_token` cookie.
 - **Cookie**: `HttpOnly` (unreadable by page scripts), `SameSite=Strict` (never sent by cross-site requests, which blocks CSRF on `/refresh` and `/logout`), `Path=/api/v1/auth` (not sent with ordinary API calls), `Secure` in production.
 - **Storage**: the `refresh_tokens` collection keeps only the SHA-256 hash of each token; a TTL index deletes expired ones.
 - **Rotation and reuse detection**: see 4.4. Logout revokes the session (4.5); deactivating a user (`PATCH /users/:id` with `isActive: false`) deletes all of their sessions, so reactivation does not revive them. Changing the password (5.1.1) deletes them too.

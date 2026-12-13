@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest an idea for Spidey Tracker
+about: Suggest an idea for CivicPulse
 title: '[FEAT] '
 labels: 'enhancement'
 assignees: ''

@@ -1,6 +1,6 @@
 # Engineering Guide
 
-This document defines the engineering standards followed throughout the Spidey Tracker project.
+This document defines the engineering standards followed throughout the CivicPulse project.
 
 It will cover:
 
