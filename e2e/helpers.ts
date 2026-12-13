@@ -42,7 +42,7 @@ export async function apiAuth(
 export async function reportIncidentViaApi(
   request: APIRequestContext,
   title: string,
-  at = { latitude: 40.7128, longitude: -74.006 },
+  at = { latitude: 18.5204, longitude: 73.8567 },
 ): Promise<{ id: string; email: string }> {
   const id = unique();
   const citizen = { username: `citizen_${id}`, email: `citizen_${id}@e2e.test` };
@@ -54,7 +54,7 @@ export async function reportIncidentViaApi(
 
   const res = await request.post('/api/v1/incidents', {
     headers: await apiAuth(request, citizen.email),
-    data: { title, description: 'Reported by the end-to-end suite.', category: 'fire', ...at },
+    data: { title, description: 'Reported by the end-to-end suite.', category: 'garbage', ...at },
   });
   expect(res.status()).toBe(201);
   return { id: (await res.json()).data.id, email: citizen.email };

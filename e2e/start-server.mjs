@@ -13,7 +13,7 @@ const { MongoMemoryServer } = requireFromServer('mongodb-memory-server');
 
 const accounts = JSON.parse(fs.readFileSync(new URL('./accounts.json', import.meta.url), 'utf8'));
 const mongo = await MongoMemoryServer.create();
-const uri = mongo.getUri('spidey_tracker_e2e');
+const uri = mongo.getUri('civicpulse_e2e');
 
 // There is no HTTP route that grants roles, so the staff accounts go straight into the database
 const connection = await mongoose.createConnection(uri).asPromise();
@@ -40,7 +40,7 @@ Object.assign(process.env, {
   JWT_ACCESS_SECRET: 'e2e-only-access-secret-0123456789abcdef',
   CORS_ORIGIN: `http://127.0.0.1:${port}`,
   CLIENT_DIST_DIR: path.resolve('client/dist'),
-  UPLOADS_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'spidey-e2e-uploads-')),
+  UPLOADS_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'civicpulse-e2e-uploads-')),
   // Each spec file sends its own X-Forwarded-For, so it gets its own rate-limit budget
   TRUST_PROXY: '1',
   LOG_LEVEL: 'warn',
