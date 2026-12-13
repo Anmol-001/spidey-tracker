@@ -353,6 +353,58 @@
           "response": []
         },
         {
+          "name": "PATCH /users/me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/users/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "users", "me"]
+            },
+            "description": "Change the signed-in user's username, email and/or newPassword. currentPassword is required. A new password ends every session.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Spider@123\",\n  \"username\": \"peterparker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
           "name": "GET /users (admin)",
           "event": [
             {
@@ -1127,6 +1179,62 @@
               "path": ["api", "{{apiVersion}}", "incidents", "{{incidentId}}", "status"]
             },
             "description": "Admin or the assigned responder. Allowed transitions: open -> in_progress (requires assignee), in_progress -> resolved, resolved -> open (admin only). 409 for invalid transitions or concurrent modification."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /incidents/:id/verification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Report is verified\", function () {",
+                  "    pm.expect(pm.response.json().data.verification).to.eql(\"verified\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"verification\": \"verified\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/{{apiVersion}}/incidents/{{incidentId}}/verification",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "{{apiVersion}}", "incidents", "{{incidentId}}", "verification"]
+            },
+            "description": "Any responder or admin. Values: unverified, verified, dismissed. Setting the current value again changes nothing."
           },
           "response": []
         },

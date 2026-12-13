@@ -180,7 +180,8 @@ After creation (`IncidentService.updateIncident`, `PATCH /incidents/:id`):
 - The **reporter** may edit the report (title, description, category, address, location) only while the incident is `open`.
 - The **assigned responder** triages `severity` and `category`.
 - **Admins** may change any of these fields and delete incidents (moderation).
-- `status` and `assignedTo` change only through their own endpoints (`/status`, `/assign`).
+- `status`, `assignedTo` and `verification` change only through their own endpoints (`/status`, `/assign`, `/verification`).
+- Any **responder** or **admin** may verify or dismiss a report. A reporter's later edit returns it to `unverified`.
 
 ### 5.4 Geospatial Data
 
@@ -197,3 +198,9 @@ The client never downloads more than 500 clusters, whatever the zoom, and the re
 ### 5.5 Photo Attachments
 
 Photos are files on local disk (`UPLOADS_DIR`, a Docker volume in production), named `<uuid><ext>`; the incident document holds their metadata. Uploads are raw request bodies parsed by `express.raw` only on the upload route and only after authentication; the format is identified from magic bytes. Files are served through an authenticated route rather than as static files, so incident photos are exactly as private as incidents. Deleting a photo or an incident deletes the files.
+
+---
+
+## 6. System Metrics Stream
+
+`server/src/modules/health/telemetry.service.ts` reads the process and pings the database every 3 seconds, and emits `system:metrics` to the `admins` Socket.IO room. It does nothing while no admin is connected, and each reading waits for the last one, so a slow database cannot pile them up. Admin sockets join the room when they connect; changing a user's role drops their sockets, so a demoted admin stops receiving readings at once. Nothing is stored: for history or alerts, point a monitoring tool at `/health/ready`.

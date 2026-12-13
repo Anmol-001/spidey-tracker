@@ -39,17 +39,19 @@ interface IIncident {
   address?: string | null;
   severity: 'low' | 'medium' | 'high' | 'critical';
   status: 'open' | 'in_progress' | 'resolved';
+  verification: 'unverified' | 'verified' | 'dismissed'; // independent of status
   createdBy: mongoose.Types.ObjectId;
   assignedTo: mongoose.Types.ObjectId | null;
   // GeoJSON point derived from longitude / latitude (never exposed by the API)
   location: { type: 'Point'; coordinates: [number, number] };
-  // Audit trail, appended atomically with each assignment, status change or edit
+  // Audit trail, appended atomically with each assignment, status or verification change, or edit
   history: {
-    action: 'assigned' | 'status_changed' | 'updated';
+    action: 'assigned' | 'status_changed' | 'updated' | 'verification_changed';
     actor: mongoose.Types.ObjectId;
     fromStatus?: string | null;
     toStatus?: string | null;
     assignee?: mongoose.Types.ObjectId | null;
+    verification?: string | null; // `verification_changed` entries: the new value
     fields?: string[]; // `updated` entries: the fields whose value changed
     at: Date;
   }[];
@@ -66,9 +68,9 @@ interface IIncident {
 }
 ```
 
-**Indexes:** `category`, `severity`, `status`, `createdBy`, `assignedTo`, `createdAt`, `{ status, createdAt }` (feeds), `{ location: '2dsphere' }` (radius queries), `{ latitude, longitude }` (map bounding boxes).
+**Indexes:** `category`, `severity`, `status`, `verification`, `createdBy`, `assignedTo`, `createdAt`, `{ status, createdAt }` (feeds), `{ location: '2dsphere' }` (radius queries), `{ latitude, longitude }` (map bounding boxes).
 
-**Migration:** documents created before `location` existed get it from a one-off, idempotent pipeline update (`server.ts`, on the first database connection).
+**Migration:** documents created before `location` existed get it from a one-off, idempotent pipeline update (`server.ts`, on the first database connection). Documents created before `verification` existed are set to `unverified` the same way.
 
 ### Refresh Token Entity (Sprint 5.1) — collection `refresh_tokens`
 
@@ -77,7 +79,7 @@ One document per issued refresh token (see `docs/05-api.md` §4.4 and §8.5).
 ```typescript
 interface IRefreshToken {
   tokenHash: string; // SHA-256 of the cookie value (unique); the token itself is never stored
-  userId: mongoose.Types.ObjectId; // indexed: deactivation deletes all of a user's sessions
+  userId: mongoose.Types.ObjectId; // indexed: deactivation and password changes delete all of a user's sessions
   familyId: string; // one per login; every rotated token shares it and is revoked with it
   expiresAt: Date; // TTL index: MongoDB deletes the document after this time
   rotatedAt: Date | null; // set when exchanged for a newer token (reuse detection)

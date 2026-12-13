@@ -49,7 +49,7 @@ server/
 │       │   ├── auth-me.test.ts     # GET /api/v1/auth/me identity probe & token rejection tests
 │       │   └── session.test.ts     # Refresh cookie, rotation, reuse detection, logout, deactivation
 │       ├── user/
-│       │   ├── profile.test.ts     # GET /api/v1/users/me profile, sanitization & single-query tests
+│       │   ├── profile.test.ts     # GET / PATCH /api/v1/users/me: sanitization, single query, profile and password changes
 │       │   └── admin-users.test.ts # Admin user directory and role / status management
 │       ├── incident/
 │       │   ├── create.test.ts      # POST /api/v1/incidents creation, defaults & invariant guards
@@ -60,9 +60,10 @@ server/
 │       │   ├── update.test.ts      # PATCH / DELETE /api/v1/incidents/:id field permissions, moderation
 │       │   ├── geo.test.ts         # Bounding-box and radius filters, antimeridian
 │       │   ├── clusters.test.ts    # GET /api/v1/incidents/clusters grouping by zoom, filters, 400s
+│       │   ├── verification.test.ts # Verify / dismiss, roles, reset on reporter edit, filters
 │       │   └── attachments.test.ts # Photo upload, serving, limits, removal, file cleanup
 │       ├── realtime/
-│       │   └── socket.test.ts      # Socket.IO auth, events, reporter notices, deactivation, token expiry
+│       │   └── socket.test.ts      # Socket.IO auth, events, reporter notices, system metrics, role change, token expiry
 │       ├── production/
 │       │   └── production.test.ts  # Readiness probe, production config, built-client serving
 │       └── security/
@@ -71,6 +72,7 @@ server/
 └── vitest.config.ts                # Server Vitest configuration
 
 client/src/
+├── features/auth/auth.schemas.test.ts               # Profile form validation
 ├── features/incidents/geo.test.ts                   # Map viewport → bbox query, longitude wrapping, browser location
 ├── features/incidents/incident.permissions.test.ts  # Which lifecycle, edit, triage and photo actions each role sees
 ├── features/incidents/incident.schemas.test.ts      # Report form validation
@@ -82,6 +84,7 @@ e2e/                          # Playwright (config: playwright.config.ts at the 
 ├── helpers.ts                # Sign-in / sign-out, API shortcuts, test image
 ├── report-incident.spec.ts   # Citizen: register, report from their location with a photo, edit
 ├── dispatch.spec.ts          # Admin & responder: assign, triage, resolve, dashboard, delete
+├── account.spec.ts           # Rename, password change, live system readings
 ├── map.spec.ts               # Map clusters and the radar scan (emulated browser location)
 └── notifications.spec.ts     # The reporter's live notices: assigned, work started
 ```
@@ -119,7 +122,7 @@ All commands can be run from the repository root or within the `server` workspac
 
 ### 1.6 Rate Limiter & Security Testing Considerations
 
-- **Layered Rate Limiting**: The production backend intentionally implements dual-layer rate limiting: an API-level limiter (`/api/v1/*`, 100 req/15min) and an Auth-specific limiter (`/api/v1/auth/*`, 10 req/1min).
+- **Layered Rate Limiting**: The production backend intentionally implements dual-layer rate limiting: an API-level limiter (`/api/v1/*`, 1000 req/15min) and an Auth-specific limiter (`/api/v1/auth/*`, 10 req/1min).
 - **Test Isolation**: Rate limit testing runs in dedicated isolated integration suites. General endpoint suites execute with standard test volume well under threshold limits.
 - **Health Endpoint Exemption**: `/health` explicitly bypasses the API rate limiter to guarantee monitoring probes are never throttled.
 - **1MB Payload Enforcement**: Body parsers reject requests exceeding 1MB with `413 Payload Too Large` and standard error envelope `PAYLOAD_TOO_LARGE`. Photo uploads (`POST /incidents/:id/attachments`) accept up to 5MB.
@@ -149,6 +152,20 @@ The test infrastructure is fully headless and deterministic:
 ---
 
 ## 3. Sprint Verification Logs
+
+### 3.0j Sprint 6.4 — Report Verification, System Metrics & Profile Editing Verification
+
+**Automated (server):**
+
+- `incident/verification.test.ts` (5 tests): an unassigned responder verifies a report, and repeating it writes no second history entry; citizens 403, unknown values 400, missing incidents 404; the report and edit endpoints reject `verification`; a reporter's edit resets it and an admin's does not; list and map filters work, and dismissed reports are not counted as unassigned.
+- `user/profile.test.ts` (+3 tests): username and email change; a new password ends existing sessions and the old password stops working; wrong current password 403, taken username or email 409, empty, weak or `role` bodies 400.
+- `realtime/socket.test.ts` (+3 tests): the reporter hears about verification; `system:metrics` reaches admins only; a demoted admin's socket is dropped.
+
+**Automated (client):** `auth.schemas.test.ts` (2 tests) and `canVerify` (1 test).
+
+**E2E (Playwright, production build) — 7/7:** new `account.spec.ts` (rename and change password, then stay signed in across a reload; live system readings), and `dispatch.spec.ts` now verifies the report first.
+
+**Browser run** (built app, in-memory MongoDB): incidents stored without `verification` became `unverified` at startup; stopping the database made the System page say "The database is not answering."
 
 ### 3.0i Sprint 6.3 — Map Clustering, Radar Scan & Reporter Notifications Verification
 

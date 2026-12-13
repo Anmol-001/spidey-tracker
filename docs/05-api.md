@@ -281,6 +281,35 @@ The refresh token never appears in a response body. Use `GET /api/v1/users/me` f
 
 ---
 
+### 5.1.1 Update Current User Profile
+
+- **Method**: `PATCH`
+- **Route**: `/api/v1/users/me`
+- **Purpose**: Change your own username, email and/or password.
+- **Authentication**: Required (any role). Counts against the authentication rate limit (8.2).
+- **Request Body** (strict; `currentPassword` plus at least one other field; same rules as registration):
+
+```json
+{
+  "currentPassword": "StrongPassword123!",
+  "username": "spiderman",
+  "email": "peter@dailybugle.com",
+  "newPassword": "EvenStronger456!"
+}
+```
+
+- **Rules**:
+  - A new password ends every session of the account, including the caller's. Sign in again with the new password (the web client does this by itself). Access tokens already issued keep working until they expire (15 minutes by default).
+- **Success Response `200 OK`**: Sanitized user (as in 5.1) with message `Profile updated successfully`.
+- **Error Responses**:
+  - `400 BAD_REQUEST`: Invalid values, unknown fields (e.g. `role`), or nothing to update.
+  - `401 UNAUTHORIZED`: Missing or invalid token.
+  - `403 FORBIDDEN`: `Current password is incorrect`.
+  - `409 CONFLICT`: The username or email is taken.
+  - `429 TOO_MANY_REQUESTS`: More than 10 attempts in a minute.
+
+---
+
 ### 5.2 List Users (Admin)
 
 - **Method**: `GET`
@@ -343,6 +372,7 @@ The refresh token never appears in a response body. Use `GET /api/v1/users/me` f
 - **Rules**:
   - Admins cannot demote or deactivate **their own** account (`403`), so at least one admin always remains.
   - Deactivation takes effect immediately: the user's existing tokens are rejected on the next request (`401`).
+  - A role change applies from the next request. It also drops the user's live sockets, which reconnect with the new role.
   - Demoting or deactivating a responder does not unassign their incidents; an admin should reassign them (6.4).
 - **Success Response `200 OK`**: Sanitized user (as in 5.2) with message `User updated successfully`.
 - **Error Responses**:
@@ -411,6 +441,7 @@ The script sets `role: admin` and `isActive: true`, and exits non-zero if the da
     "category": "crime",
     "severity": "medium",
     "status": "open",
+    "verification": "unverified",
     "latitude": 40.7128,
     "longitude": -74.006,
     "address": "123 Wall St, New York, NY",
@@ -467,6 +498,7 @@ The script sets `role: admin` and `isActive: true`, and exits non-zero if the da
   - `category` (optional): Filter by incident category (`crime`, `fire`, `accident`, `medical`, `natural_disaster`, `other`).
   - `severity` (optional): Filter by incident severity (`low`, `medium`, `high`, `critical`).
   - `status` (optional): Filter by incident status (`open`, `in_progress`, `resolved`).
+  - `verification` (optional): Filter by verification (`unverified`, `verified`, `dismissed`).
   - `assignedTo` (optional): Filter by assigned responder's user ID (24-hex ObjectId). Responders use their own ID to list their workload.
   - `createdBy` (optional): Filter by reporter's user ID (24-hex ObjectId), e.g. a citizen's own reports.
   - `bbox` (optional): Map viewport `minLng,minLat,maxLng,maxLat` (e.g. `-74.1,40.6,-73.9,40.8`). `minLng > maxLng` means the box crosses the antimeridian. The web client's map view sends the visible area to the clusters endpoint (6.10).
@@ -488,6 +520,7 @@ The script sets `role: admin` and `isActive: true`, and exits non-zero if the da
         "category": "crime",
         "severity": "medium",
         "status": "open",
+        "verification": "unverified",
         "latitude": 40.7128,
         "longitude": -74.006,
         "address": "123 Wall St, New York, NY",
@@ -553,6 +586,7 @@ The script sets `role: admin` and `isActive: true`, and exits non-zero if the da
     "category": "crime",
     "severity": "medium",
     "status": "open",
+    "verification": "unverified",
     "latitude": 40.7128,
     "longitude": -74.006,
     "address": "123 Wall St, New York, NY",
@@ -733,7 +767,7 @@ Any other transition (including same-status) is rejected with `409`.
 
 - **Fields**:
   - `byStatus` / `bySeverity` / `byCategory`: every enum value is present (zero when unused).
-  - `unassigned`: unresolved incidents (`open` or `in_progress`) with no assignee.
+  - `unassigned`: unresolved incidents (`open` or `in_progress`) with no assignee, not counting dismissed reports.
   - `daily`: exactly 14 consecutive days ending today (in `tz`), oldest first, zero-filled. (Example shortened.)
   - `workload`: every active responder plus anyone still holding incidents (e.g. a deactivated responder), sorted by `active` descending then username. `active` counts assigned `open` / `in_progress` incidents; `resolved` counts resolved incidents they hold. Only `id` and `username` are exposed.
 - **Error Responses**:
@@ -765,6 +799,7 @@ Any other transition (including same-status) is rejected with `409`.
 }
 ```
 
+- **Verification**: when the reporter edits a verified or dismissed report, it returns to `unverified` (listed in the entry's `fields`), because staff checked the old text. Edits by the assigned responder or an admin keep it.
 - **Audit**: one `history` entry (`action: "updated"`, `fields: [...]`, `actor`, `at`) listing only the fields whose value changed. A request that changes nothing writes nothing.
 - **Concurrency**: applied only if `status` and `assignedTo` are unchanged since they were read (`409 CONFLICT` otherwise).
 - **Success Response `200 OK`**: Incident detail DTO with message `Incident updated successfully`; emits `incident:updated`.
@@ -821,7 +856,7 @@ Up to **5** photos per incident, **5 MB** each, JPEG, PNG or WebP. Files are sto
 - **Authentication**: Required (any role).
 - **Query Parameters** (strict):
   - `zoom` (required): map zoom level, an integer from 0 to 22. From zoom **17** (street level) every incident is its own cluster.
-  - `status`, `severity`, `category`, `assignedTo`, `createdBy`, `bbox`, and `lat` + `lng` + `radiusKm`: as in 6.2. The web client sends its visible area as `bbox`. During a radar scan it also sends the user's position with a 1, 5 or 25 km radius.
+  - `status`, `verification`, `severity`, `category`, `assignedTo`, `createdBy`, `bbox`, and `lat` + `lng` + `radiusKm`: as in 6.2. The web client sends its visible area as `bbox`. During a radar scan it also sends the user's position with a 1, 5 or 25 km radius.
 - **Success Response `200 OK`** (message `Incident clusters retrieved successfully`):
 
 ```json
@@ -850,6 +885,27 @@ Up to **5** photos per incident, **5 MB** each, JPEG, PNG or WebP. Files are sto
     - `lat`, `lng` and `radiusKm` are not all given together.
     - The query has unknown parameters (`page` and `limit` included).
   - `401 UNAUTHORIZED`: the token is missing or invalid.
+
+---
+
+### 6.11 Verify or Dismiss a Report
+
+- **Method**: `PATCH`
+- **Route**: `/api/v1/incidents/:id/verification`
+- **Purpose**: Records whether staff have confirmed a report. Verification is separate from the status lifecycle (6.5): it blocks no status change or assignment.
+- **Authentication**: Required. **Role**: any `responder` or `admin`, assigned to the incident or not.
+- **Request Body** (strict):
+
+```json
+{
+  "verification": "verified"
+}
+```
+
+- **Values**: `unverified` (every new report), `verified`, `dismissed` (false, duplicate or not actionable). Any value may follow any other.
+- **Audit**: one `history` entry (`action: "verification_changed"`, `verification`, `actor`, `at`). Setting the current value again writes nothing.
+- **Success Response `200 OK`**: Incident detail DTO with message `Incident verification updated successfully`; emits `incident:updated`, and `incident:progress` to the reporter.
+- **Error Responses**: `400 BAD_REQUEST` (malformed ID, invalid value), `401 UNAUTHORIZED`, `403 FORBIDDEN` (citizen caller), `404 NOT_FOUND`.
 
 ---
 
@@ -889,8 +945,8 @@ All authentication gates (`authenticateUser` middleware and `POST /api/v1/auth/l
 
 Endpoints are protected against brute-force attacks and abuse using standard rate limiting with `RateLimit-*` headers:
 
-- **Authentication Limiter**: Applied to `POST /api/v1/auth/login` and `POST /api/v1/auth/register` (10 requests per 1 minute window).
-- **General API Limiter**: Applied to `/api/v1/*` routes (100 requests per 15 minute window, bypassing `/health` operational heartbeat probes).
+- **Authentication Limiter**: Applied to `POST /api/v1/auth/login`, `POST /api/v1/auth/register` and `PATCH /api/v1/users/me` (one shared budget of 10 requests per 1 minute window).
+- **General API Limiter**: Applied to `/api/v1/*` routes (1000 requests per IP per 15 minute window, bypassing `/health` operational heartbeat probes).
 - **Response Envelope `429 Too Many Requests`**:
 
 ```json
@@ -917,7 +973,7 @@ Global request body parsing limit is strictly capped at **1MB** (`1mb`) for JSON
 - **Two tokens**: a short-lived JWT access token sent as `Authorization: Bearer` (kept in memory by the web client, never in `localStorage` / `sessionStorage`), and an opaque 256-bit refresh token in the `spidey_refresh` cookie.
 - **Cookie**: `HttpOnly` (unreadable by page scripts), `SameSite=Strict` (never sent by cross-site requests, which blocks CSRF on `/refresh` and `/logout`), `Path=/api/v1/auth` (not sent with ordinary API calls), `Secure` in production.
 - **Storage**: the `refresh_tokens` collection keeps only the SHA-256 hash of each token; a TTL index deletes expired ones.
-- **Rotation and reuse detection**: see 4.4. Logout revokes the session (4.5); deactivating a user (`PATCH /users/:id` with `isActive: false`) deletes all of their sessions, so reactivation does not revive them.
+- **Rotation and reuse detection**: see 4.4. Logout revokes the session (4.5); deactivating a user (`PATCH /users/:id` with `isActive: false`) deletes all of their sessions, so reactivation does not revive them. Changing the password (5.1.1) deletes them too.
 - **Same-site requirement**: the web client and API must share a site (same origin, as in the Docker image, or `localhost` ports in development). A client on a different site would never receive the cookie.
 
 ---
@@ -926,16 +982,34 @@ Global request body parsing limit is strictly capped at **1MB** (`1mb`) for JSON
 
 - **Endpoint**: same origin as the API (`/socket.io`, proxied by Vite in development).
 - **Authentication**: pass the access token in the handshake — `io(url, { auth: { token } })`. Missing, invalid or expired tokens and inactive users are rejected with `connect_error` `Unauthorized`.
-- **Lifetime**: the server disconnects a socket when its access token expires, and immediately when an admin deactivates the user (`PATCH /users/:id` with `isActive: false`). The web client then renews its access token through `POST /auth/refresh` and reconnects; a rejected renewal (e.g. deactivated account) signs it out.
+- **Lifetime**: the server disconnects a socket when its access token expires, and immediately when an admin deactivates the user or changes their role (`PATCH /users/:id`). The web client then renews its access token through `POST /auth/refresh` and reconnects; a rejected renewal (e.g. deactivated account) signs it out.
 
-| Event               | Audience                    | Payload                                                       | Emitted after                            |
-| :------------------ | :-------------------------- | :------------------------------------------------------------ | :--------------------------------------- |
-| `incident:created`  | All authenticated sockets   | Incident summary (6.2 item shape)                             | `POST /incidents`                        |
-| `incident:updated`  | All authenticated sockets   | Incident summary                                              | Assign, status, edit, photo add / remove |
-| `incident:deleted`  | All authenticated sockets   | `{ "id": "<incidentId>" }`                                    | `DELETE /incidents/:id`                  |
-| `incident:assigned` | The assigned responder only | Incident summary                                              | `PATCH /incidents/:id/assign`            |
-| `incident:progress` | The reporter only           | `{ "action": "assigned" \| "status_changed", "incident": … }` | Assign, status change                    |
+| Event               | Audience                    | Payload                                                                                 | Emitted after                                          |
+| :------------------ | :-------------------------- | :-------------------------------------------------------------------------------------- | :----------------------------------------------------- |
+| `incident:created`  | All authenticated sockets   | Incident summary (6.2 item shape)                                                       | `POST /incidents`                                      |
+| `incident:updated`  | All authenticated sockets   | Incident summary                                                                        | Assign, status, verification, edit, photo add / remove |
+| `incident:deleted`  | All authenticated sockets   | `{ "id": "<incidentId>" }`                                                              | `DELETE /incidents/:id`                                |
+| `incident:assigned` | The assigned responder only | Incident summary                                                                        | `PATCH /incidents/:id/assign`                          |
+| `incident:progress` | The reporter only           | `{ "action": "assigned" \| "status_changed" \| "verification_changed", "incident": … }` | Assign, status change, verification                    |
+| `system:metrics`    | Admins only                 | System reading (below)                                                                  | Every 3 seconds while an admin is connected            |
 
 Payloads never include `history`, `attachments` or `users`; clients refetch the detail endpoint when they need them. Events are emitted only after the database write succeeds.
 
-`incident:progress` tells the reporter that their incident was assigned or changed status. `incident` is the summary, and its `status` says whether work started, the incident was resolved or it was reopened. It is not sent for the reporter's own changes, nor for an assignment to the reporter (that user gets `incident:assigned` instead). The web client shows it as a notice, for example "Work started on your report".
+`incident:progress` tells the reporter that their incident was assigned, verified, dismissed or changed status. `incident` is the summary, and its `status` and `verification` hold the new values. It is not sent for the reporter's own changes, nor for an assignment to the reporter (that user gets `incident:assigned` instead). The web client shows it as a notice, for example "Work started on your report".
+
+`system:metrics` streams the server's own health to the admin **System** page:
+
+```json
+{
+  "at": "2026-12-13T10:00:00.000Z",
+  "status": "ok",
+  "uptime": 86400,
+  "databaseLatencyMs": 2.1,
+  "memoryRssBytes": 155189248,
+  "heapUsedBytes": 79691776,
+  "eventLoopUtilization": 0.03,
+  "liveConnections": 12
+}
+```
+
+`status` is `degraded` and `databaseLatencyMs` is `null` when the database does not answer. `eventLoopUtilization` (0 to 1) covers the time since the previous reading. Readings describe the process that sent them and are not stored.

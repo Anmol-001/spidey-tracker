@@ -1,7 +1,7 @@
 # Project Milestone Roadmap
 
 ```
-Sprint 1: Foundation ──> Sprint 2: Auth ──> Sprint 3: Incidents & UI ──> Sprint 4: Real-time ──> Sprint 5: Production, Sessions & Dashboard ──> Sprint 6: Editing, Geo, Photos, E2E & Map Clustering
+Sprint 1: Foundation ──> Sprint 2: Auth ──> Sprint 3: Incidents & UI ──> Sprint 4: Real-time ──> Sprint 5: Production, Sessions & Dashboard ──> Sprint 6: Editing, Geo, Photos, E2E, Map Clustering & Verification
 ```
 
 Sprint-by-sprint detail lives in `PROJECT_PROGRESS.md` and `CHANGELOG.md`.
@@ -21,5 +21,6 @@ Sprint-by-sprint detail lives in `PROJECT_PROGRESS.md` and `CHANGELOG.md`.
 | **Sprint 6.1**      | **Photo Attachments**                 | **COMPLETE ✅** | Up to 5 photos per incident on local disk / Docker volume, content checked from the file bytes, served to signed-in users only, EXIF stripped in the browser.                                            |
 | **Sprint 6.2**      | **E2E & Release Packaging**           | **COMPLETE ✅** | Playwright suite in CI, tag-driven release workflow (GHCR image + GitHub release).                                                                                                                       |
 | **Sprint 6.3**      | **Clustering, Radar & Notifications** | **COMPLETE ✅** | `GET /incidents/clusters` and a clustered map, radar scan ("Scan near me" with a 1 / 5 / 25 km radius), "Use my location" on the report form, live `incident:progress` notices for reporters.            |
+| **Sprint 6.4**      | **Verification, Metrics & Profile**   | **COMPLETE ✅** | Responders and admins verify or dismiss reports, live system metrics for admins (`system:metrics`, `/admin/system`), users edit their username, email and password.                                      |
 
-**Status:** the PRD's v1 scope is complete, including the map clustering, radar scanning and instant notifications from its roadmap (Sprint 6.3). Not built: "telemetry streaming", which the PRD names but does not define. Not scheduled: running more than one app instance (needs the Socket.IO Redis adapter), object storage for photos, notifications outside the app.
+**Status:** the PRD's v1 scope is complete, including the verification status, admin health metrics / telemetry streaming and profile management added in Sprint 6.4. The PRD does not define "telemetry streaming"; it was built as a live stream of server health for admins. Not scheduled: running more than one app instance (needs the Socket.IO Redis adapter), object storage for photos, notifications outside the app.

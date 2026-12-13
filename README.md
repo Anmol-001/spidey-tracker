@@ -54,6 +54,7 @@ Detailed project documentation is available inside the **docs/** directory.
 - Centralized error handling
 - Structured logging
 - Health monitoring endpoints
+- Live system metrics streamed to admins over Socket.IO (database response, memory, event loop, connections, uptime)
 
 ### Authentication & Authorization
 
@@ -69,6 +70,7 @@ Detailed project documentation is available inside the **docs/** directory.
 - Protected API routes with granular role-based access control
 - Authenticated auth probe endpoint (`GET /api/v1/auth/me`)
 - Dedicated User Profile module (`GET /api/v1/users/me`)
+- Profile editing (`PATCH /api/v1/users/me`): username, email and password, confirmed with the current password; a new password ends every session
 - Sanitized user profile DTO (`UserResponseDto`)
 - Duplicate username detection
 - Duplicate email detection
@@ -81,10 +83,11 @@ Detailed project documentation is available inside the **docs/** directory.
 - Incident Detail API (`GET /api/v1/incidents/:id`) with 24-hex ObjectId validation and 404 handling
 - Incident Statistics API (`GET /api/v1/incidents/stats`, responder/admin) for the dashboard
 - Incident editing (`PATCH /api/v1/incidents/:id`): reporters edit open reports, the assigned responder triages severity and category, admins change anything; every edit is recorded in the history
+- Report verification (`PATCH /api/v1/incidents/:id/verification`): responders and admins verify or dismiss a report; a reporter's later edit sends it back for checking
 - Admin moderation (`DELETE /api/v1/incidents/:id`)
 - Geospatial queries: incidents in a map bounding box (`bbox`) or within a radius of a point (`lat`, `lng`, `radiusKm`) on a `2dsphere` index
 - Map clusters (`GET /api/v1/incidents/clusters?zoom=`): groups the incidents in view for any zoom level
-- Reporter notifications: `incident:progress` tells reporters live when their incident is assigned, started, resolved or reopened
+- Reporter notifications: `incident:progress` tells reporters live when their incident is assigned, verified, dismissed, started, resolved or reopened
 - Photo attachments: up to 5 JPEG / PNG / WebP photos per incident (5MB each), stored on local disk or a Docker volume
 - Protected incident reporting for authenticated users
 - Strict Zod request validation for incident creation and query parameters
@@ -129,6 +132,9 @@ Detailed project documentation is available inside the **docs/** directory.
 - Incident detail with map, history timeline, and role-aware actions (assign, start, resolve, reopen)
 - Incident map overview and "Reported by me" / "Assigned to me" views
 - Admin console for roles and account activation (`/admin/users`)
+- Live system readings for admins (`/admin/system`)
+- Profile and password editing (`/account`)
+- Verify / dismiss actions, verification badge and filter for incidents
 - Real-time updates over Socket.IO (live lists and detail pages, assignment notices, progress notices for reporters)
 - Live dashboard for responders and admins (`/dashboard`): status counts, reports per day, severity / category breakdowns, responder workload
 - Report editing (`/incidents/:id/edit`), severity / category triage and admin delete on the incident page
@@ -513,6 +519,7 @@ Returns `200 OK`
 | DELETE | `/api/v1/incidents/:id`                           | Admin                                                     |
 | PATCH  | `/api/v1/incidents/:id/assign`                    | Admin                                                     |
 | PATCH  | `/api/v1/incidents/:id/status`                    | Assigned responder, admin                                 |
+| PATCH  | `/api/v1/incidents/:id/verification`              | Responder, admin                                          |
 | GET    | `/api/v1/incidents/stats`                         | Responder, admin                                          |
 | GET    | `/api/v1/incidents/clusters`                      | Any signed-in user (map clusters for a zoom level)        |
 | POST   | `/api/v1/incidents/:id/attachments`               | Reporter, assigned responder, admin (raw image body)      |
@@ -616,6 +623,7 @@ Every sprint undergoes:
 - Sprint 6.1 – Photo Attachments
 - Sprint 6.2 – E2E Tests & Release Packaging
 - Sprint 6.3 – Map Clustering, Radar Scan & Reporter Notifications
+- Sprint 6.4 – Report Verification, System Metrics & Profile Editing
 
 ## 📅 Planned
 

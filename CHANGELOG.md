@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.4.0] - 2026-12-13 (Sprint 6.4 Report Verification, System Metrics & Profile Editing)
+
+### Added
+
+- Report verification: `PATCH /api/v1/incidents/:id/verification` (any responder or admin) sets `unverified`, `verified` or `dismissed`.
+  - It is separate from the status lifecycle and is recorded in the history.
+  - The reporter is notified (`incident:progress` with `action: "verification_changed"`).
+  - When a reporter edits a verified or dismissed report, it returns to `unverified`.
+  - `verification` filters the incident list and the map clusters. The client shows a badge, a filter and "Verify report" / "Dismiss report" buttons.
+- Live system metrics: `system:metrics` socket event, sent to admins every 3 seconds with database response time, memory, event loop use, live connections and uptime. Shown on the new System page (`/admin/system`).
+- Profile editing: `PATCH /api/v1/users/me` and a form on `/account` change the username, email and password. The current password is always required, and a new password ends every session.
+- Tests: `incident/verification.test.ts` (5), profile updates (3), 3 socket tests, client `auth.schemas.test.ts` (2) and `canVerify` (1), Playwright `account.spec.ts` (2).
+- Postman requests `PATCH /incidents/:id/verification` and `PATCH /users/me`.
+
+### Changed
+
+- Incident responses include `verification`. Existing incidents are set to `unverified` at the first start.
+- The dashboard's "Unassigned" count leaves out dismissed reports.
+- Changing a user's role drops their live sockets, which reconnect with the new role.
+- The general API rate limit is 1000 requests per IP per 15 minutes (was 100), because map panning, live updates and shared office networks could exhaust it in normal use. The limit on password endpoints stays at 10 per minute.
+- The account page is code-split, because its form uses Zod and react-hook-form.
+
 ## [6.3.0] - 2026-12-11 (Sprint 6.3 Map Clustering, Radar Scan & Reporter Notifications)
 
 ### Added

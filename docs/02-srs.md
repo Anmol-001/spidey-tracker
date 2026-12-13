@@ -9,22 +9,26 @@
 
 ---
 
-## 2. Functional Requirements (all implemented as of Sprint 6.2)
+## 2. Functional Requirements (all implemented as of Sprint 6.4)
 
 ### FR-1: Health & Telemetry Probing (Sprint 1)
 
 - The system must provide root `/health` and versioned `/api/v1/health` endpoints.
 - Response must include JSON payload: `{ success: true, message: "...", data: { status: "ok" } }`.
 
+- Implemented: admins also get a live stream of server readings (`system:metrics`: database response, memory, event loop, connections, uptime) on the System page.
+
 ### FR-2: User Authentication & Roles (Sprint 2)
 
 - Register and login with hashed passwords (bcrypt).
 - Issue stateless JWTs and refresh tokens with secure HTTP-only cookies.
 
+- Users change their own username, email and password (`PATCH /users/me`); the current password is required.
+
 ### FR-3: Sighting & Incident Management (Sprint 3)
 
 - Create, read, update, and delete sighting documents with geolocation coordinates (`latitude`, `longitude`).
-- Implemented: `POST /incidents`, `GET /incidents[/:id]`, `PATCH /incidents/:id` (report edits and triage), `/assign`, `/status`, `DELETE /incidents/:id` (admin), photo attachments (`/incidents/:id/attachments`).
+- Implemented: `POST /incidents`, `GET /incidents[/:id]`, `PATCH /incidents/:id` (report edits and triage), `/assign`, `/status`, `/verification` (responders and admins verify or dismiss a report), `DELETE /incidents/:id` (admin), photo attachments (`/incidents/:id/attachments`).
 
 ### FR-4: Geospatial Queries & Map Visualization (Sprint 4)
 
@@ -34,7 +38,7 @@
 ### FR-5: Real-Time Event Dispatch (Sprint 5)
 
 - Emit WebSocket events on incident creation/updates to connected clients.
-- Implemented: `incident:created`, `incident:updated`, `incident:deleted`, `incident:assigned`, and `incident:progress`, which tells reporters when their incident is assigned, started, resolved or reopened (see `docs/05-api.md` §9).
+- Implemented: `incident:created`, `incident:updated`, `incident:deleted`, `incident:assigned`, and `incident:progress`, which tells reporters when their incident is assigned, verified, dismissed, started, resolved or reopened (see `docs/05-api.md` §9).
 
 ---
 

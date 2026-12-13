@@ -8,7 +8,7 @@
 
 **Development Methodology:** Sprint-Based Development
 
-**Current Status:** Complete: v1 scope delivered (Sprints 1–6.3) ✅
+**Current Status:** Complete: v1 scope delivered (Sprints 1–6.4) ✅
 
 ---
 
@@ -41,6 +41,7 @@
 | Sprint 6.1  | ✅ Complete | Photo attachments (up to 5, local disk / Docker volume, EXIF stripped in the browser)   |
 | Sprint 6.2  | ✅ Complete | Playwright E2E suite in CI, tag-driven release workflow (GHCR image + GitHub release)   |
 | Sprint 6.3  | ✅ Complete | Map clustering, radar scan ("Scan near me", "Use my location"), live reporter notices   |
+| Sprint 6.4  | ✅ Complete | Report verification, live system metrics for admins, profile and password editing       |
 
 ---
 
@@ -53,6 +54,7 @@
 - ✅ Express + TypeScript backend
 - ✅ MongoDB Atlas integration
 - ✅ Health monitoring endpoints
+- ✅ Live system metrics for admins (`system:metrics` over Socket.IO)
 - ✅ Structured logging
 - ✅ Centralized error handling
 - ✅ Standardized API response envelopes
@@ -84,6 +86,7 @@
 - ✅ User profile endpoint (`GET /api/v1/users/me`)
 - ✅ Sanitized user profile DTO (`UserResponseDto`)
 - ✅ Lean MongoDB profile retrieval excluding sensitive fields
+- ✅ Profile editing (`PATCH /api/v1/users/me`): username, email, password; needs the current password, a new password ends every session
 - ✅ Admin user directory (`GET /api/v1/users`) with `role` / `isActive` filters and pagination
 - ✅ Admin role & status management (`PATCH /api/v1/users/:id`) with self-lockout protection
 - ✅ Admin bootstrap CLI (`npm run admin:promote --workspace=server -- <email>`), no HTTP role elevation
@@ -108,6 +111,7 @@
 - ✅ `assignedTo` filter on `GET /api/v1/incidents` for responder workloads
 - ✅ Dashboard statistics endpoint (`GET /api/v1/incidents/stats`, responder/admin): status / severity / category counts, unassigned count, 14-day reports per day in the caller's time zone, responder workload
 - ✅ Incident editing (`PATCH /api/v1/incidents/:id`): reporter edits while open, assigned responder triages severity / category, admin any field; changed fields recorded in history
+- ✅ Report verification (`PATCH /api/v1/incidents/:id/verification`): `unverified` / `verified` / `dismissed`, filter on list and map, reset when the reporter edits
 - ✅ Admin moderation: `DELETE /api/v1/incidents/:id` (photos deleted too, `incident:deleted` broadcast)
 - ✅ Geospatial queries: `bbox` and `lat` / `lng` / `radiusKm` filters, GeoJSON `location` with `2dsphere` index, startup backfill
 - ✅ Map clusters (`GET /api/v1/incidents/clusters?zoom=`): one `$group` per Web Mercator grid cell, same filters as the list, capped at 500 clusters
@@ -132,7 +136,8 @@
 - ✅ Incident statistics integration test suite (RBAC, zero-fill, counts, workload, time-zone day buckets)
 - ✅ Incident edit / delete, geospatial filter and photo attachment integration suites
 - ✅ Map cluster suite and `incident:progress` socket tests
-- ✅ Playwright end-to-end suite (5 browser scenarios) in CI
+- ✅ Report verification suite, profile update and `system:metrics` tests
+- ✅ Playwright end-to-end suite (7 browser scenarios) in CI
 - ✅ Unit tests for JWT utility and Zod validation middleware
 
 ---
@@ -155,6 +160,7 @@
 - ✅ Incident detail with map, history timeline and role-aware actions: admin assign/reassign/reopen, assignee start/resolve (`/incidents/:id`)
 - ✅ Incident pages code-split (Leaflet in its own chunk); client unit tests with Vitest
 - ✅ Admin console (`/admin/users`): role and activation management
+- ✅ System page (`/admin/system`), profile form on `/account`, verify / dismiss actions with badge and filter
 - ✅ Incident map overview, "Reported by me" scope, usernames in history
 - ✅ Real-time incident refresh and assignment notices over Socket.IO, plus progress notices for reporters (assigned, started, resolved, reopened)
 - ✅ Sessions survive reloads and token expiry: in-memory access token, one shared refresh on `401` or socket cut-off, request replay; no token in Web Storage
@@ -183,7 +189,7 @@
 
 # Next Milestone
 
-None scheduled: the PRD's v1 scope is complete, including map clustering, radar scanning and instant notifications (Sprint 6.3). Not built: "telemetry streaming", which the PRD names but does not define. Candidates beyond v1: horizontal scaling (Socket.IO Redis adapter), object storage for photos, notifications outside the app.
+None scheduled: the PRD's v1 scope is complete, including the verification status, system health metrics / telemetry streaming and profile management that a check against the PRD found missing (Sprint 6.4). Candidates beyond v1: horizontal scaling (Socket.IO Redis adapter), object storage for photos, notifications outside the app.
 
 ---
 
@@ -206,4 +212,4 @@ None scheduled: the PRD's v1 scope is complete, including map clustering, radar 
 
 ---
 
-**Last Updated:** 2026-12-11
+**Last Updated:** 2026-12-13
