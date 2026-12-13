@@ -4,10 +4,13 @@ import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { StatusIndicator } from '../../../components/ui/StatusIndicator';
-import { useHealthStatus } from '../hooks/useHealthStatus';
+import { getSystemState, useHealthStatus } from '../hooks/useHealthStatus';
+import { HEALTH_ENDPOINT } from '../services/health.api';
 
 export const HealthStatusCard: React.FC = () => {
-  const { data, isLoading, isError, refetch, isFetching } = useHealthStatus();
+  const query = useHealthStatus();
+  const { data, isLoading, isError, refetch, isFetching } = query;
+  const state = getSystemState(query);
 
   return (
     <Card id="telemetry" className="relative overflow-hidden">
@@ -22,23 +25,28 @@ export const HealthStatusCard: React.FC = () => {
           <div>
             <h3 className="font-heading font-bold text-lg text-white">Backend Health Telemetry</h3>
             <p className="text-xs text-slate-400 font-mono">
-              Endpoint: <span className="text-web-400 font-semibold">GET /health</span>
+              Endpoint: <span className="text-web-400 font-semibold">GET {HEALTH_ENDPOINT}</span>
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          {isLoading ? (
+          {state === 'loading' ? (
             <Badge variant="cyber">Probing Backend...</Badge>
-          ) : isError || !data?.success ? (
+          ) : state === 'offline' ? (
             <Badge variant="danger">
               <XCircle className="h-3 w-3 mr-1" />
               Service Offline
             </Badge>
+          ) : state === 'degraded' ? (
+            <Badge variant="warning">
+              <AlertTriangle className="h-3 w-3 mr-1" />
+              Database Offline
+            </Badge>
           ) : (
             <Badge variant="success">
               <CheckCircle2 className="h-3 w-3 mr-1" />
-              Status: {data.data?.status ?? 'OK'}
+              Status: {data?.data?.status ?? 'OK'}
             </Badge>
           )}
 
@@ -64,20 +72,47 @@ export const HealthStatusCard: React.FC = () => {
               {isLoading ? 'Checking...' : isError ? 'Failed' : 'Connected'}
             </span>
             <StatusIndicator
-              status={isLoading ? 'loading' : isError || !data?.success ? 'offline' : 'online'}
+              status={state === 'loading' ? 'loading' : state === 'offline' ? 'offline' : 'online'}
             />
           </div>
         </div>
 
         <div className="bg-dark-950/60 border border-dark-800 rounded-lg p-3.5 flex flex-col">
-          <span className="text-xs font-mono text-slate-500">Architecture Mode</span>
-          <span className="mt-1 text-sm font-semibold text-web-400">Generic Core</span>
+          <span className="text-xs font-mono text-slate-500">Database</span>
+          <div className="mt-1 flex items-center justify-between">
+            <span className="text-sm font-semibold text-slate-200">
+              {state === 'loading'
+                ? 'Checking...'
+                : state === 'online'
+                  ? 'Connected'
+                  : state === 'degraded'
+                    ? 'Disconnected'
+                    : 'Unknown'}
+            </span>
+            <StatusIndicator
+              status={state === 'loading' ? 'loading' : state === 'online' ? 'online' : 'degraded'}
+            />
+          </div>
         </div>
 
         <div className="bg-dark-950/60 border border-dark-800 rounded-lg p-3.5 flex flex-col">
           <span className="text-xs font-mono text-slate-500">Response Envelope</span>
-          <span className="mt-1 text-sm font-semibold text-emerald-400 font-mono">
-            {isLoading ? '...' : isError ? '500 ERROR' : '200 OK (Standard)'}
+          <span
+            className={`mt-1 text-sm font-semibold font-mono ${
+              state === 'online'
+                ? 'text-emerald-400'
+                : state === 'degraded'
+                  ? 'text-amber-400'
+                  : 'text-red-400'
+            }`}
+          >
+            {isLoading
+              ? '...'
+              : isError
+                ? 'No response'
+                : data?.success
+                  ? '200 OK (Standard)'
+                  : '503 Service Unavailable'}
           </span>
         </div>
       </div>
@@ -98,7 +133,7 @@ export const HealthStatusCard: React.FC = () => {
               ? JSON.stringify(
                   {
                     success: false,
-                    message: 'Cannot connect to backend server at http://localhost:5000',
+                    message: 'Cannot connect to the backend server',
                     hint: 'Run npm run dev:server to start the backend Express server.',
                   },
                   null,

@@ -86,7 +86,10 @@ apiClient.interceptors.response.use(
       }
     }
 
-    console.error('API Client Error:', error.response?.data || error.message);
+    // Pages show these errors themselves; the console copy is a development aid only
+    if (import.meta.env.DEV) {
+      console.error('API Client Error:', error.response?.data || error.message);
+    }
     return Promise.reject(error);
   },
 );
