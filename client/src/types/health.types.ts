@@ -3,6 +3,8 @@
  */
 export interface HealthStatusData {
   status: 'ok' | 'degraded' | 'error';
+  /** Reported by the readiness probe (GET /health/ready) */
+  database?: 'connected' | 'disconnected';
   timestamp?: string;
   uptime?: number;
   environment?: string;

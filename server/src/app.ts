@@ -25,6 +25,10 @@ export function createApp(): Express {
       contentSecurityPolicy: {
         directives: {
           'img-src': ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
+          // Production is served over HTTPS (see docs/08-deployment.md). Elsewhere the built
+          // client may be opened over plain HTTP from another device (http://192.168.x.x:5000),
+          // where upgrading its own script and style requests to HTTPS leaves a blank page.
+          'upgrade-insecure-requests': config.isProduction ? [] : null,
         },
       },
     }),

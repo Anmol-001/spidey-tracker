@@ -12,21 +12,30 @@ const RETRY_DELAY_MS = 5000;
 
 class DatabaseManager implements DatabaseConnection {
   private isDbConnected = false;
+  /** Set by the first successful connection; later errors and drops are worth logging */
+  private hasConnected = false;
+  /** Set while disconnect() closes the connection on purpose (shutdown, CLI scripts) */
+  private isClosing = false;
   private retryTimer: NodeJS.Timeout | null = null;
 
   constructor() {
     mongoose.connection.on('connected', () => {
       this.isDbConnected = true;
+      this.hasConnected = true;
       logger.info('📦 MongoDB connection established successfully');
     });
 
+    // A failed first attempt emits 'error' and 'disconnected' too; connect() logs those retries
     mongoose.connection.on('error', (err: unknown) => {
       this.isDbConnected = false;
-      logger.error('❌ MongoDB connection error:', err);
+      if (!this.hasConnected) return;
+      // The message is enough; the full error serializes the driver's whole topology
+      logger.error('❌ MongoDB connection error:', err instanceof Error ? err.message : err);
     });
 
     mongoose.connection.on('disconnected', () => {
       this.isDbConnected = false;
+      if (!this.hasConnected || this.isClosing) return;
       logger.warn('⚠️ MongoDB disconnected');
     });
   }
@@ -56,7 +65,12 @@ class DatabaseManager implements DatabaseConnection {
   public async disconnect(): Promise<void> {
     if (this.retryTimer) clearTimeout(this.retryTimer);
     if (this.isDbConnected) {
-      await mongoose.disconnect();
+      this.isClosing = true;
+      try {
+        await mongoose.disconnect();
+      } finally {
+        this.isClosing = false;
+      }
       this.isDbConnected = false;
       logger.info('📦 MongoDB connection closed gracefully');
     }

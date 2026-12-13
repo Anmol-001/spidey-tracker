@@ -12,7 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge } from './ui/Badge';
-import { useHealthStatus } from '../features/health/hooks/useHealthStatus';
+import { getSystemState, useHealthStatus } from '../features/health/hooks/useHealthStatus';
 import { StatusIndicator } from './ui/StatusIndicator';
 import { useAuth, useLogout } from '../features/auth/hooks/useAuth';
 
@@ -22,7 +22,7 @@ const NAV_LINK =
 const NAV_LABEL = 'sr-only sm:not-sr-only';
 
 export const Navbar: React.FC = () => {
-  const { data: health, isLoading, isError } = useHealthStatus();
+  const systemState = getSystemState(useHealthStatus());
   const { user } = useAuth();
   const logout = useLogout();
   const navigate = useNavigate();
@@ -33,13 +33,15 @@ export const Navbar: React.FC = () => {
     navigate('/login');
   };
 
-  const getSystemStatus = () => {
-    if (isLoading) return { status: 'loading' as const, label: 'Connecting Telemetry...' };
-    if (isError || !health?.success) return { status: 'offline' as const, label: 'Grid Offline' };
-    return { status: 'online' as const, label: 'Grid Online (v1.0)' };
+  const sysStatus = {
+    status: systemState,
+    label: {
+      loading: 'Connecting Telemetry...',
+      online: 'Grid Online (v1.0)',
+      degraded: 'Grid Degraded: Database Offline',
+      offline: 'Grid Offline',
+    }[systemState],
   };
-
-  const sysStatus = getSystemStatus();
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-dark-700/80 bg-dark-950/80 backdrop-blur-xl">

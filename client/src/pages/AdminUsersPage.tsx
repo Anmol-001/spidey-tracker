@@ -88,7 +88,8 @@ export const AdminUsersPage: React.FC = () => {
                   <th scope="col" className="px-4 py-3 font-medium">
                     User
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  {/* Hidden on phones so the role and status controls fit without scrolling */}
+                  <th scope="col" className="hidden sm:table-cell px-4 py-3 font-medium">
                     Joined
                   </th>
                   <th scope="col" className="px-4 py-3 font-medium">
@@ -111,7 +112,9 @@ export const AdminUsersPage: React.FC = () => {
                         </div>
                         <div className="text-xs text-slate-500">{u.email}</div>
                       </td>
-                      <td className="px-4 py-3 text-slate-400">{formatTimestamp(u.createdAt)}</td>
+                      <td className="hidden sm:table-cell px-4 py-3 text-slate-400">
+                        {formatTimestamp(u.createdAt)}
+                      </td>
                       <td className="px-4 py-3">
                         <label className="sr-only" htmlFor={`role-${u.id}`}>
                           Role for {u.username}
