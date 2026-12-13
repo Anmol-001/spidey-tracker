@@ -8,6 +8,16 @@ export const INCIDENT_STATUS = {
 } as const;
 
 /**
+ * Whether staff have confirmed a report. Independent of the status lifecycle:
+ * `dismissed` marks a report as false, duplicate or otherwise not actionable.
+ */
+export const INCIDENT_VERIFICATION = {
+  UNVERIFIED: 'unverified',
+  VERIFIED: 'verified',
+  DISMISSED: 'dismissed',
+} as const;
+
+/**
  * Incident Severity Levels
  */
 export const INCIDENT_SEVERITY = {
@@ -36,6 +46,7 @@ export const INCIDENT_HISTORY_ACTION = {
   ASSIGNED: 'assigned',
   STATUS_CHANGED: 'status_changed',
   UPDATED: 'updated',
+  VERIFICATION_CHANGED: 'verification_changed',
 } as const;
 
 /**

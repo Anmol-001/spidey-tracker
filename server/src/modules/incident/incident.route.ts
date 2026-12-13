@@ -15,6 +15,7 @@ import {
   incidentStatsQuerySchema,
   updateIncidentSchema,
   updateIncidentStatusSchema,
+  updateIncidentVerificationSchema,
 } from './incident.validation.js';
 
 const router: Router = Router();
@@ -122,6 +123,22 @@ router.patch(
     body: updateIncidentStatusSchema,
   }),
   incidentController.updateIncidentStatus,
+);
+
+/**
+ * @route PATCH /api/v1/incidents/:id/verification
+ * @desc Verify or dismiss a report (or return it to unverified)
+ * @access Protected (responder, admin; no assignment needed, so reports can be checked first)
+ */
+router.patch(
+  '/:id/verification',
+  authenticateUser,
+  authorizeRoles(USER_ROLES.RESPONDER, USER_ROLES.ADMIN),
+  validateRequest({
+    params: incidentIdParamSchema,
+    body: updateIncidentVerificationSchema,
+  }),
+  incidentController.updateIncidentVerification,
 );
 
 /**

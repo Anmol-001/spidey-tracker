@@ -3,7 +3,11 @@ import bcrypt from 'bcryptjs';
 import { Types } from 'mongoose';
 import { User } from '../user/user.model.js';
 import { RefreshToken } from './refreshToken.model.js';
-import { REFRESH_TOKEN_REUSE_GRACE_MS, REFRESH_TOKEN_TTL_MS } from './auth.constants.js';
+import {
+  REFRESH_TOKEN_REUSE_GRACE_MS,
+  REFRESH_TOKEN_TTL_MS,
+  SALT_ROUNDS,
+} from './auth.constants.js';
 import { ApiError } from '../../shared/utils/apiError.js';
 import { generateAccessToken } from '../../shared/utils/jwt.util.js';
 import type {
@@ -13,11 +17,6 @@ import type {
   RegisterInput,
   RegisteredUser,
 } from './auth.types.js';
-
-/**
- * Number of salt rounds for bcrypt password hashing
- */
-const SALT_ROUNDS = 12;
 
 /** Refresh tokens are 256-bit random values, so a fast hash is enough to store them safely */
 const hashToken = (token: string): string =>

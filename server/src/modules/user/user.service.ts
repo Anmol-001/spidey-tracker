@@ -1,13 +1,15 @@
-import { QueryFilter, Types } from 'mongoose';
+import bcrypt from 'bcryptjs';
+import { mongo, QueryFilter, Types } from 'mongoose';
 import { User } from './user.model.js';
 import { RefreshToken } from '../auth/refreshToken.model.js';
+import { SALT_ROUNDS } from '../auth/auth.constants.js';
 import { socketManager } from '../../shared/socket/socket.server.js';
 import { ApiError } from '../../shared/utils/apiError.js';
 import { buildPaginationMeta } from '../../shared/utils/pagination.js';
 import { PaginationMetaDto } from '../../shared/types/api.types.js';
 import { IUser, IUserDocument, USER_ROLES } from './user.types.js';
 import type { UserResponseDto } from './user.types.js';
-import type { UpdateUserInput, UserQueryInput } from './user.validation.js';
+import type { UpdateProfileInput, UpdateUserInput, UserQueryInput } from './user.validation.js';
 
 /**
  * Public user fields; passwordHash is never selected
@@ -35,6 +37,71 @@ function toUserResponseDto(
  * User Service handling domain business logic for user profile and administration operations
  */
 export class UserService {
+  /**
+   * Changes a user's own username, email and/or password
+   *
+   * @param id - ID of the authenticated user
+   * @param input - Validated changes plus the current password
+   * @returns Updated sanitized UserResponseDto
+   * @throws ApiError 403 if the current password is wrong (401 would mean the session is over)
+   * @throws ApiError 404 if the user does not exist
+   * @throws ApiError 409 if the username or email is taken
+   */
+  public async updateProfile(
+    id: string,
+    { currentPassword, newPassword, username, email }: UpdateProfileInput,
+  ): Promise<UserResponseDto> {
+    const current = await User.findById(id).select('passwordHash').lean().exec();
+
+    if (!current) {
+      throw ApiError.notFound('User not found');
+    }
+    if (!(await bcrypt.compare(currentPassword, current.passwordHash))) {
+      throw ApiError.forbidden('Current password is incorrect');
+    }
+
+    const changes = {
+      ...(username !== undefined && { username }),
+      ...(email !== undefined && { email }),
+      ...(newPassword !== undefined && {
+        passwordHash: await bcrypt.hash(newPassword, SALT_ROUNDS),
+      }),
+    };
+
+    const user = await User.findByIdAndUpdate(
+      id,
+      { $set: changes },
+      { returnDocument: 'after', runValidators: true },
+    )
+      .select(USER_PUBLIC_FIELDS)
+      .lean()
+      .exec()
+      .catch((error: unknown) => {
+        // The unique indexes decide, so concurrent claims on a name cannot both succeed
+        if (error instanceof mongo.MongoServerError && error.code === 11000) {
+          throw new ApiError(
+            409,
+            error['keyPattern']?.email
+              ? 'An account with this email already exists.'
+              : 'This username is already taken.',
+            'CONFLICT',
+          );
+        }
+        throw error;
+      });
+
+    if (!user) {
+      throw ApiError.notFound('User not found');
+    }
+
+    if (newPassword !== undefined) {
+      // Ends every session, this one included: the client signs in again with the new password
+      await RefreshToken.deleteMany({ userId: user._id }).exec();
+    }
+
+    return toUserResponseDto(user);
+  }
+
   /**
    * Lists users with optional role / active filters (admin directory)
    *
@@ -111,9 +178,12 @@ export class UserService {
       throw ApiError.notFound('User not found');
     }
 
+    // HTTP requests are re-checked per request; sessions and live sockets must be ended explicitly
     if (input.isActive === false) {
-      // HTTP requests are re-checked per request; sessions and live sockets must be ended explicitly
       await RefreshToken.deleteMany({ userId: user._id }).exec();
+    }
+    // A role change only reconnects the client, into the rooms its new role may join
+    if (input.isActive === false || input.role) {
       socketManager.disconnectUser(id);
     }
 

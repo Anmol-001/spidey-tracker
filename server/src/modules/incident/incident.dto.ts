@@ -4,6 +4,7 @@ import {
   IncidentHistoryAction,
   IncidentSeverity,
   IncidentStatus,
+  IncidentVerification,
 } from './incident.types.js';
 import { PaginationMetaDto } from '../../shared/types/api.types.js';
 import { UserRole } from '../user/user.types.js';
@@ -30,6 +31,7 @@ export interface IncidentResponseDto {
   category: IncidentCategory;
   severity: IncidentSeverity;
   status: IncidentStatus;
+  verification: IncidentVerification;
   latitude: number;
   longitude: number;
   address?: string | null;
@@ -48,6 +50,8 @@ export interface IncidentHistoryEntryDto {
   fromStatus: IncidentStatus | null;
   toStatus: IncidentStatus | null;
   assignee: string | null;
+  /** New value set by a `verification_changed` entry (null for other actions) */
+  verification: IncidentVerification | null;
   /** Fields changed by an `updated` entry (empty for other actions) */
   fields: string[];
   at: string;
@@ -98,12 +102,20 @@ export interface UpdateIncidentStatusDto {
 }
 
 /**
+ * Data Transfer Object for verifying or dismissing an incident report
+ */
+export interface UpdateIncidentVerificationDto {
+  verification: IncidentVerification;
+}
+
+/**
  * Data Transfer Object for query parameters when retrieving incidents
  */
 export interface IncidentQueryDto {
   page: number;
   limit: number;
   status?: IncidentStatus;
+  verification?: IncidentVerification;
   severity?: IncidentSeverity;
   category?: IncidentCategory;
   assignedTo?: string;
@@ -147,7 +159,7 @@ export interface IncidentStatsResponseDto {
   byStatus: Record<IncidentStatus, number>;
   bySeverity: Record<IncidentSeverity, number>;
   byCategory: Record<IncidentCategory, number>;
-  /** Unresolved incidents nobody is assigned to */
+  /** Unresolved incidents nobody is assigned to, except dismissed reports */
   unassigned: number;
   /** Incidents reported per calendar day (in the requested time zone), oldest first, 14 days */
   daily: { date: string; reported: number }[];

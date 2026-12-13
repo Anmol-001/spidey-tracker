@@ -5,6 +5,7 @@ import {
   INCIDENT_CATEGORY,
   INCIDENT_SEVERITY,
   INCIDENT_HISTORY_ACTION,
+  INCIDENT_VERIFICATION,
 } from './incident.constants.js';
 import { IIncidentDocument, IIncidentModel } from './incident.types.js';
 
@@ -49,6 +50,15 @@ const incidentSchema = new Schema<IIncidentDocument, IIncidentModel>(
         message: 'Invalid incident status: {VALUE}',
       },
       default: INCIDENT_STATUS.OPEN,
+      index: true,
+    },
+    verification: {
+      type: String,
+      enum: {
+        values: Object.values(INCIDENT_VERIFICATION),
+        message: 'Invalid incident verification: {VALUE}',
+      },
+      default: INCIDENT_VERIFICATION.UNVERIFIED,
       index: true,
     },
     latitude: {
@@ -98,6 +108,7 @@ const incidentSchema = new Schema<IIncidentDocument, IIncidentModel>(
           fromStatus: { type: String, enum: [...Object.values(INCIDENT_STATUS), null] },
           toStatus: { type: String, enum: [...Object.values(INCIDENT_STATUS), null] },
           assignee: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+          verification: { type: String, enum: [...Object.values(INCIDENT_VERIFICATION), null] },
           fields: { type: [String], default: undefined },
           at: { type: Date, required: true },
         },

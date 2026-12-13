@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken';
 import { app } from '../../../src/app.js';
 import { config } from '../../../src/shared/config/config.js';
 import { socketManager } from '../../../src/shared/socket/socket.server.js';
+import { publishMetrics } from '../../../src/modules/health/telemetry.service.js';
 import { api } from '../../helpers/request.helper.js';
 import { createAuthenticatedUser } from '../../helpers/auth.helper.js';
 import { buildIncidentPayload } from '../../fixtures/incident.fixture.js';
@@ -169,6 +170,58 @@ describe('Socket.IO real-time gateway', () => {
       incident: { id, status: 'in_progress' },
     });
     expect((started['incident'] as Record<string, unknown>)['history']).toBeUndefined();
+  });
+
+  it('tells the reporter when their report is verified', async () => {
+    const responder = await createAuthenticatedUser('responder');
+    const citizen = await createAuthenticatedUser('citizen');
+    const created = await api
+      .post('/api/v1/incidents')
+      .set(citizen.headers)
+      .send(buildIncidentPayload())
+      .expect(201);
+    const notice = nextEvent(await connect(citizen.token), 'incident:progress');
+
+    await api
+      .patch(`/api/v1/incidents/${created.body.data.id}/verification`)
+      .set(responder.headers)
+      .send({ verification: 'verified' })
+      .expect(200);
+
+    expect(await notice).toMatchObject({
+      action: 'verification_changed',
+      incident: { verification: 'verified' },
+    });
+  });
+
+  it('streams system:metrics to admins only', async () => {
+    const admin = await createAuthenticatedUser('admin');
+    const responder = await createAuthenticatedUser('responder');
+    const metrics = nextEvent(await connect(admin.token), 'system:metrics');
+    const leaked = receives(await connect(responder.token), 'system:metrics');
+
+    await publishMetrics();
+
+    const reading = await metrics;
+    expect(reading).toMatchObject({ status: 'ok', liveConnections: 2 });
+    expect(reading['databaseLatencyMs']).toEqual(expect.any(Number));
+    expect(reading['eventLoopUtilization']).toBeGreaterThanOrEqual(0);
+    expect(reading['eventLoopUtilization']).toBeLessThanOrEqual(1);
+    expect(await leaked).toBe(false);
+  });
+
+  it('drops an admin’s socket when they are demoted, so the metrics stop', async () => {
+    const admin = await createAuthenticatedUser('admin');
+    const demoted = await createAuthenticatedUser('admin');
+    const disconnected = nextEvent<string>(await connect(demoted.token), 'disconnect');
+
+    await api
+      .patch(`/api/v1/users/${demoted.user._id.toString()}`)
+      .set(admin.headers)
+      .send({ role: 'citizen' })
+      .expect(200);
+
+    expect(await disconnected).toBe('io server disconnect');
   });
 
   it('does not send incident:progress for the reporter’s own changes', async () => {

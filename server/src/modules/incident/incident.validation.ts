@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { INCIDENT_CATEGORY, INCIDENT_SEVERITY, INCIDENT_STATUS } from './incident.constants.js';
+import {
+  INCIDENT_CATEGORY,
+  INCIDENT_SEVERITY,
+  INCIDENT_STATUS,
+  INCIDENT_VERIFICATION,
+} from './incident.constants.js';
 import { IncidentCategory, IncidentSeverity, IncidentStatus } from './incident.types.js';
 import { requiredError } from '../../shared/utils/validation.util.js';
 
@@ -67,6 +72,9 @@ const incidentFilterShape = {
     .enum(Object.values(INCIDENT_STATUS) as [IncidentStatus, ...IncidentStatus[]], {
       error: 'Invalid incident status filter',
     })
+    .optional(),
+  verification: z
+    .enum(INCIDENT_VERIFICATION, { error: 'Invalid incident verification filter' })
     .optional(),
   severity: z
     .enum(Object.values(INCIDENT_SEVERITY) as [IncidentSeverity, ...IncidentSeverity[]], {
@@ -177,6 +185,15 @@ export const updateIncidentStatusSchema = z
     status: z.enum(Object.values(INCIDENT_STATUS) as [IncidentStatus, ...IncidentStatus[]], {
       error: 'Invalid incident status',
     }),
+  })
+  .strict();
+
+/**
+ * Validation schema for verifying or dismissing a report (PATCH /incidents/:id/verification)
+ */
+export const updateIncidentVerificationSchema = z
+  .object({
+    verification: z.enum(INCIDENT_VERIFICATION, { error: 'Invalid incident verification' }),
   })
   .strict();
 

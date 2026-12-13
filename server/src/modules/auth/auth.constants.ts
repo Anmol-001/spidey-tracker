@@ -2,6 +2,9 @@
  * Refresh-token session settings (see docs/05-api.md §4 and docs/04-database.md)
  */
 
+/** Number of salt rounds for bcrypt password hashing */
+export const SALT_ROUNDS = 12;
+
 /** Refresh cookie name; the cookie is httpOnly and only sent to /api/v1/auth */
 export const REFRESH_COOKIE_NAME = 'spidey_refresh';
 

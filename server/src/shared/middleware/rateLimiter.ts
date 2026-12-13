@@ -20,11 +20,13 @@ export const authRateLimiter = rateLimit({
 /**
  * General API Rate Limiter
  * Applied globally to /api/v1/* routes.
- * Limits each IP to 100 requests per 15 minutes, skipping operational health probes.
+ * Limits each IP to 1000 requests per 15 minutes, skipping operational health probes.
+ * Generous on purpose: map panning and live updates make many small requests, and everyone
+ * behind one office network shares an IP. Password endpoints have their own strict limit above.
  */
 export const generalRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  limit: 100, // Max 100 requests per window
+  limit: 1000, // Max 1000 requests per window
   standardHeaders: 'draft-7', // Return standard RateLimit headers
   legacyHeaders: false, // Disable legacy X-RateLimit-* headers
   skip: (req) => req.path === '/health' || req.path.startsWith('/health'),

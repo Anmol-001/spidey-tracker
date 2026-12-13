@@ -161,6 +161,30 @@ export class IncidentController {
   };
 
   /**
+   * Handles verifying or dismissing a report (responder or admin)
+   *
+   * @param req - Express Request containing validated ID param and verification body
+   * @param res - Express Response returning HTTP 200 OK with updated incident detail DTO
+   * @param next - Express NextFunction for forwarding unhandled errors
+   */
+  public updateIncidentVerification = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const incident = await incidentService.updateIncidentVerification(
+        req.params['id'] as string,
+        req.body,
+        req.user!.id,
+      );
+      res.status(200).json(successResponse('Incident verification updated successfully', incident));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
    * Handles incident edits (field permissions depend on the caller, see IncidentService)
    *
    * @param req - Express Request containing validated ID param and changed fields

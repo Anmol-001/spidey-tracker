@@ -5,6 +5,7 @@ import {
   INCIDENT_SEVERITY,
   INCIDENT_CATEGORY,
   INCIDENT_HISTORY_ACTION,
+  INCIDENT_VERIFICATION,
 } from './incident.constants.js';
 
 /**
@@ -13,6 +14,8 @@ import {
 export type IncidentStatus = (typeof INCIDENT_STATUS)[keyof typeof INCIDENT_STATUS];
 export type IncidentSeverity = (typeof INCIDENT_SEVERITY)[keyof typeof INCIDENT_SEVERITY];
 export type IncidentCategory = (typeof INCIDENT_CATEGORY)[keyof typeof INCIDENT_CATEGORY];
+export type IncidentVerification =
+  (typeof INCIDENT_VERIFICATION)[keyof typeof INCIDENT_VERIFICATION];
 export type IncidentHistoryAction =
   (typeof INCIDENT_HISTORY_ACTION)[keyof typeof INCIDENT_HISTORY_ACTION];
 export type AttachmentType = keyof typeof ATTACHMENT_TYPES;
@@ -26,6 +29,8 @@ export interface IIncidentHistoryEntry {
   fromStatus?: IncidentStatus | null;
   toStatus?: IncidentStatus | null;
   assignee?: Types.ObjectId | null;
+  /** New value set by a `verification_changed` entry */
+  verification?: IncidentVerification | null;
   /** Fields changed by an `updated` entry */
   fields?: string[];
   at: Date;
@@ -51,6 +56,7 @@ export interface IIncident {
   category: IncidentCategory;
   severity: IncidentSeverity;
   status: IncidentStatus;
+  verification: IncidentVerification;
   latitude: number;
   longitude: number;
   address?: string | null;

@@ -15,33 +15,37 @@ const PASSWORD_COMPLEXITY_REGEX =
 /**
  * Email normalized (trimmed, lower-cased) before its format is checked
  */
-const emailSchema = z
+export const emailSchema = z
   .string(requiredError('Email is required'))
   .trim()
   .toLowerCase()
   .pipe(z.email('Invalid email address format'));
 
+export const usernameSchema = z
+  .string(requiredError('Username is required'))
+  .trim()
+  .min(3, 'Username must be at least 3 characters long')
+  .max(30, 'Username cannot exceed 30 characters')
+  .regex(
+    USERNAME_REGEX,
+    'Username can only contain alphanumeric characters, underscores, and hyphens',
+  );
+
+export const passwordSchema = z
+  .string(requiredError('Password is required'))
+  .min(8, 'Password must be at least 8 characters long')
+  .regex(
+    PASSWORD_COMPLEXITY_REGEX,
+    'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character',
+  );
+
 /**
  * Validation schema for user registration request body
  */
 export const registerSchema = z.object({
-  username: z
-    .string(requiredError('Username is required'))
-    .trim()
-    .min(3, 'Username must be at least 3 characters long')
-    .max(30, 'Username cannot exceed 30 characters')
-    .regex(
-      USERNAME_REGEX,
-      'Username can only contain alphanumeric characters, underscores, and hyphens',
-    ),
+  username: usernameSchema,
   email: emailSchema,
-  password: z
-    .string(requiredError('Password is required'))
-    .min(8, 'Password must be at least 8 characters long')
-    .regex(
-      PASSWORD_COMPLEXITY_REGEX,
-      'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character',
-    ),
+  password: passwordSchema,
 });
 
 /**

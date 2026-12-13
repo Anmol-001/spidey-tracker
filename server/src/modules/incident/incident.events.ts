@@ -1,6 +1,7 @@
 import { socketManager, AUTHENTICATED_ROOM, userRoom } from '../../shared/socket/socket.server.js';
 import { INCIDENT_HISTORY_ACTION } from './incident.constants.js';
 import type { IncidentDetailResponseDto, IncidentResponseDto } from './incident.dto.js';
+import type { IncidentHistoryAction } from './incident.types.js';
 
 /**
  * Socket.IO event names (`[domain]:[action]`, see .ai/backend/SOCKET_EVENTS.md)
@@ -43,10 +44,10 @@ export const incidentEvents = {
     socketManager.emitToRoom(userRoom(responderId), INCIDENT_EVENTS.ASSIGNED, toSummary(incident));
   },
 
-  /** Personal notification for the reporter when their incident is assigned or changes status */
+  /** Personal notification for the reporter when their incident is assigned, verified or changes status */
   progress(
     incident: IncidentDetailResponseDto,
-    action: typeof INCIDENT_HISTORY_ACTION.ASSIGNED | typeof INCIDENT_HISTORY_ACTION.STATUS_CHANGED,
+    action: Exclude<IncidentHistoryAction, typeof INCIDENT_HISTORY_ACTION.UPDATED>,
     actorId: string,
   ): void {
     const reporter = incident.createdBy;

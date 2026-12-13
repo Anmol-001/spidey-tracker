@@ -5,12 +5,17 @@ import { config } from './shared/config/config.js';
 import { logger } from './shared/config/logger.js';
 import { database } from './shared/config/database.js';
 import { socketManager } from './shared/socket/socket.server.js';
+import { startTelemetry } from './modules/health/telemetry.service.js';
 import { Incident } from './modules/incident/incident.model.js';
+import { INCIDENT_VERIFICATION } from './modules/incident/incident.constants.js';
 
 const httpServer = http.createServer(app);
 
 // Initialize WebSocket gateway
 socketManager.initialize(httpServer);
+
+// Stream system metrics to connected admins
+startTelemetry();
 
 // Incidents saved before the GeoJSON `location` field existed get it once, so radius queries
 // include them. Idempotent: later starts match nothing.
@@ -22,6 +27,15 @@ mongoose.connection.once('open', () => {
   )
     .exec()
     .catch((error: unknown) => logger.error('❌ Incident location backfill failed:', error));
+
+  // Same for incidents saved before reports could be verified
+  Incident.updateMany(
+    { verification: { $exists: false } },
+    { $set: { verification: INCIDENT_VERIFICATION.UNVERIFIED } },
+    { timestamps: false },
+  )
+    .exec()
+    .catch((error: unknown) => logger.error('❌ Incident verification backfill failed:', error));
 });
 
 async function startServer(): Promise<void> {

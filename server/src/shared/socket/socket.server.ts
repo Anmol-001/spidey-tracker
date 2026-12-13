@@ -3,10 +3,13 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import { config } from '../config/config.js';
 import { logger } from '../config/logger.js';
 import { resolveAuthenticatedUser } from '../middleware/auth.middleware.js';
-import type { UserResponseDto } from '../../modules/user/user.types.js';
+import { USER_ROLES, type UserResponseDto } from '../../modules/user/user.types.js';
 
 /** Room every authenticated socket joins; incident broadcasts go here */
 export const AUTHENTICATED_ROOM = 'authenticated';
+
+/** Admin sockets also join this room; system metrics go here */
+export const ADMIN_ROOM = 'admins';
 
 /** Personal room for targeted notifications */
 export const userRoom = (userId: string): string => `user:${userId}`;
@@ -49,6 +52,7 @@ class SocketServerManager {
     this.io.on('connection', (socket: Socket) => {
       const user = socket.data.user as UserResponseDto;
       void socket.join([AUTHENTICATED_ROOM, userRoom(user.id)]);
+      if (user.role === USER_ROLES.ADMIN) void socket.join(ADMIN_ROOM);
       logger.debug(`🔌 Socket connected: ${socket.id} (user ${user.id})`);
 
       socket.on('disconnect', (reason) => {
@@ -68,7 +72,12 @@ class SocketServerManager {
     this.io?.to(room).emit(event, payload);
   }
 
-  /** Disconnects every socket of a user, e.g. after deactivation */
+  /** Number of sockets in a room (this process only) */
+  public roomSize(room: string): number {
+    return this.io?.sockets.adapter.rooms.get(room)?.size ?? 0;
+  }
+
+  /** Disconnects every socket of a user, e.g. after deactivation or a role change */
   public disconnectUser(userId: string): void {
     this.io?.in(userRoom(userId)).disconnectSockets(true);
   }

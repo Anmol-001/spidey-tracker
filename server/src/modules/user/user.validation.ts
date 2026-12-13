@@ -1,5 +1,26 @@
 import { z } from 'zod';
 import { USER_ROLES } from './user.types.js';
+import { emailSchema, passwordSchema, usernameSchema } from '../auth/auth.validation.js';
+import { requiredError } from '../../shared/utils/validation.util.js';
+
+/**
+ * Zod schema for a user editing their own account (PATCH /users/me).
+ * The current password is always required, so a stolen access token cannot take the account over.
+ */
+export const updateProfileSchema = z
+  .object({
+    currentPassword: z
+      .string(requiredError('Current password is required'))
+      .min(1, 'Current password is required'),
+    username: usernameSchema.optional(),
+    email: emailSchema.optional(),
+    newPassword: passwordSchema.optional(),
+  })
+  .strict()
+  .refine(
+    (body) => [body.username, body.email, body.newPassword].some((v) => v !== undefined),
+    'Provide at least one field to update',
+  );
 
 /**
  * Zod schema for admin updates to a user's access (PATCH /users/:id).
@@ -58,5 +79,6 @@ export const userIdParamSchema = z
   })
   .strict();
 
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type UserQueryInput = z.infer<typeof userQuerySchema>;

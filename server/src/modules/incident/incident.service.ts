@@ -13,6 +13,7 @@ import {
   IncidentStatsResponseDto,
   PaginatedIncidentsResponseDto,
   UpdateIncidentStatusDto,
+  UpdateIncidentVerificationDto,
 } from './incident.dto.js';
 import {
   ATTACHMENT_TYPES,
@@ -21,6 +22,7 @@ import {
   INCIDENT_SEVERITY,
   INCIDENT_HISTORY_ACTION,
   INCIDENT_STATUS_TRANSITIONS,
+  INCIDENT_VERIFICATION,
   MAX_ATTACHMENTS,
 } from './incident.constants.js';
 import {
@@ -114,6 +116,7 @@ function toIncidentResponseDto(doc: IncidentRecord): IncidentResponseDto {
     category: doc.category,
     severity: doc.severity,
     status: doc.status,
+    verification: doc.verification,
     latitude: doc.latitude,
     longitude: doc.longitude,
     address: doc.address ?? null,
@@ -138,6 +141,7 @@ async function toIncidentDetailResponseDto(
       fromStatus: entry.fromStatus ?? null,
       toStatus: entry.toStatus ?? null,
       assignee: entry.assignee ? entry.assignee.toString() : null,
+      verification: entry.verification ?? null,
       fields: entry.fields ?? [],
       at: entry.at.toISOString(),
     })),
@@ -184,6 +188,9 @@ function buildIncidentFilter(
 
   if (query.status) {
     filter.status = query.status;
+  }
+  if (query.verification) {
+    filter.verification = query.verification;
   }
   if (query.severity) {
     filter.severity = query.severity;
@@ -413,7 +420,13 @@ export class IncidentService {
           bySeverity: [{ $group: { _id: '$severity', count: { $sum: 1 } } }],
           byCategory: [{ $group: { _id: '$category', count: { $sum: 1 } } }],
           unassigned: [
-            { $match: { status: { $ne: INCIDENT_STATUS.RESOLVED }, assignedTo: null } },
+            {
+              $match: {
+                status: { $ne: INCIDENT_STATUS.RESOLVED },
+                verification: { $ne: INCIDENT_VERIFICATION.DISMISSED },
+                assignedTo: null,
+              },
+            },
             { $count: 'count' },
           ],
           daily: [
@@ -617,8 +630,52 @@ export class IncidentService {
   }
 
   /**
+   * Verifies or dismisses a report, or returns it to unverified
+   *
+   * @param id - Incident ID
+   * @param input - Validated payload containing the new verification value
+   * @param actorId - ID of the responder or admin making the decision
+   * @returns Updated IncidentDetailResponseDto (unchanged if it already had that value)
+   * @throws ApiError 404 if incident does not exist
+   */
+  public async updateIncidentVerification(
+    id: string,
+    input: UpdateIncidentVerificationDto,
+    actorId: string,
+  ): Promise<IncidentDetailResponseDto> {
+    const doc = await Incident.findOneAndUpdate(
+      { _id: id, verification: { $ne: input.verification } },
+      {
+        $set: { verification: input.verification },
+        $push: {
+          history: {
+            action: INCIDENT_HISTORY_ACTION.VERIFICATION_CHANGED,
+            actor: new Types.ObjectId(actorId),
+            verification: input.verification,
+            at: new Date(),
+          },
+        },
+      },
+      { returnDocument: 'after', runValidators: true },
+    )
+      .lean()
+      .exec();
+
+    if (!doc) {
+      // Missing (404) or already set: nothing to record or announce
+      return this.getIncidentById(id);
+    }
+
+    const detail = await toIncidentDetailResponseDto(doc);
+    incidentEvents.updated(detail);
+    incidentEvents.progress(detail, INCIDENT_HISTORY_ACTION.VERIFICATION_CHANGED, actorId);
+    return detail;
+  }
+
+  /**
    * Edits incident fields. Admins may change everything; the reporter may change the report
    * (not severity) while it is open; the assigned responder may triage severity and category.
+   * A reporter's edit returns a verified or dismissed report to unverified.
    *
    * @param id - Incident ID
    * @param input - Validated, non-empty set of fields
@@ -668,11 +725,16 @@ export class IncidentService {
       const next = field === 'address' ? value || null : value;
       if (next !== (before[field] ?? null)) changes[field] = next;
     }
-    const fields = Object.keys(changes);
 
-    if (fields.length === 0) {
+    if (Object.keys(changes).length === 0) {
       return this.getIncidentById(id);
     }
+
+    // Staff checked the old text: an edited report has to be checked again
+    if (!isAdmin && !isAssignee && current.verification !== INCIDENT_VERIFICATION.UNVERIFIED) {
+      changes['verification'] = INCIDENT_VERIFICATION.UNVERIFIED;
+    }
+    const fields = Object.keys(changes);
 
     if ('latitude' in changes || 'longitude' in changes) {
       changes['location'] = {

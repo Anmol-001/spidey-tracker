@@ -35,6 +35,26 @@ export class UserController {
   };
 
   /**
+   * Changes the current user's username, email and/or password
+   *
+   * @param req - Express Request containing the validated changes and current password
+   * @param res - Express Response returning HTTP 200 OK with the updated profile
+   * @param next - Express NextFunction for forwarding unhandled errors
+   */
+  public updateCurrentUser = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const user = await userService.updateProfile(req.user!.id, req.body);
+      res.status(200).json(successResponse('Profile updated successfully', user));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
    * Lists users with pagination and role / active filters (admin only)
    *
    * @param _req - Express Request containing validated query parameters
