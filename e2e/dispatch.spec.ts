@@ -18,6 +18,8 @@ test('an admin assigns an incident; the responder triages, resolves and sees the
 
   await signIn(page, RESPONDER.email);
   await page.goto(`/incidents/${incidentId}`);
+  await page.getByRole('button', { name: 'Verify report' }).click();
+  await expect(page.getByText('Marked verified by you')).toBeVisible();
   await page.getByLabel('Severity').selectOption('critical');
   await expect(page.getByText('Critical severity')).toBeVisible();
   await page.getByRole('button', { name: 'Start work' }).click();
