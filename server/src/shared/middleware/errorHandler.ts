@@ -36,17 +36,24 @@ export const errorHandler: ErrorRequestHandler = (
     const limit = 'limit' in err && typeof err.limit === 'number' ? err.limit : 1024 * 1024;
     message = `Request entity too large. Maximum size is ${Math.round(limit / 1024 / 1024)}MB.`;
     code = 'PAYLOAD_TOO_LARGE';
+  } else if ('type' in err && (err as { type?: string }).type === 'entity.parse.failed') {
+    // body-parser could not parse the body (e.g. malformed JSON): the client's mistake, not ours
+    statusCode = 400;
+    message = 'Request body is not valid JSON.';
+    code = 'BAD_REQUEST';
   } else if (err instanceof Error) {
     message = config.isProduction ? 'Internal server error' : err.message;
     details = config.isProduction ? undefined : { stack: err.stack };
   }
 
-  logger.error(`[${req.method}] ${req.originalUrl} - Error: ${message}`, {
-    statusCode,
-    code,
-    path: req.originalUrl,
-    method: req.method,
-  });
+  if (statusCode >= 500) {
+    // The response hides the cause in production; the log is where it must survive
+    logger.error(`[${req.method}] ${req.originalUrl} - ${statusCode} ${code}`, err);
+  } else {
+    // Rejected input, expired sessions, missing records: normal traffic, not server faults.
+    // Every signed-out page load, for one, gets a 401 from POST /auth/refresh.
+    logger.info(`[${req.method}] ${req.originalUrl} - ${statusCode} ${code}: ${message}`);
+  }
 
   res.status(statusCode).json(errorResponse(message, code, details));
 };

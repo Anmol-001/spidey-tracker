@@ -56,6 +56,31 @@ describe('Security Hardening & Protection Policies', () => {
     });
   });
 
+  describe('Malformed Request Bodies', () => {
+    it('should reject unparseable JSON with 400 BAD_REQUEST, not a 500', async () => {
+      const res = await api
+        .post('/api/v1/incidents')
+        .set('Content-Type', 'application/json')
+        .send('{"title": "Broken", ')
+        .expect(400);
+
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('BAD_REQUEST');
+      expect(res.body.message).toBe('Request body is not valid JSON.');
+      expect(res.body.error.details).toBeUndefined();
+    });
+  });
+
+  describe('Content Security Policy', () => {
+    it('should not upgrade asset requests to HTTPS outside production', async () => {
+      const res = await api.get('/health').expect(200);
+      const csp = res.headers['content-security-policy'] as string;
+
+      expect(csp).toContain("default-src 'self'");
+      expect(csp).not.toContain('upgrade-insecure-requests');
+    });
+  });
+
   describe('Role-Based Access Control (RBAC)', () => {
     it('should allow access when user role matches allowed roles', () => {
       const middleware = authorizeRoles('admin', 'responder');
