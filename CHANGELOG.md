@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- Server logs:
+  - Errors passed to the logger printed as `{}`, so startup failures, uncaught exceptions and unhandled rejections lost their message and stack. They now print the stack and the error's own fields (such as `code`).
+  - `LOG_LEVEL` was validated but never applied. It now filters output (`debug` < `info` < `warn` < `error`, default `info`).
+  - In production a 500 was logged only as "Internal server error". The log now carries the real error and stack; the response stays generic.
+  - Rejected requests (4xx) are logged at `info` instead of `error`. Every signed-out page load gets a 401 from `POST /auth/refresh`, which was logged as an error.
+  - Closing the database on purpose (shutdown, `admin:promote`) no longer logs "MongoDB disconnected" as a warning.
+- Malformed JSON bodies get `400 BAD_REQUEST` instead of `500`.
+- Outside production, the Content Security Policy no longer sends `upgrade-insecure-requests`, which left a blank page when the built client was opened over plain HTTP from another device.
+- The health card and the navbar use the readiness probe (`GET /health/ready`) and show "Database Offline" when the API is up but MongoDB is not. Before, they showed "Grid Online" with the database down.
+- The client logs API errors to the browser console only in development.
+- On phones, the admin Users table hides the Joined column, so the role and Deactivate controls fit without scrolling.
+
+### Added
+
+- Tests: `unit/logger.test.ts` (6), malformed JSON and CSP tests in `security.test.ts` (2), client `health.test.ts`.
+
 ## [6.4.0] - 2026-12-13 (Sprint 6.4 Report Verification, System Metrics & Profile Editing)
 
 ### Added
