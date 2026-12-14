@@ -4,7 +4,25 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed: Spidey Tracker is now CivicPulse
+
+The app is now **CivicPulse**, for reporting civic issues in Indian cities and following them until they are fixed.
+
+- Categories are civic: `roads`, `garbage`, `streetlights`, `water_supply`, `drainage`, `stray_animals`, `trees`, `other`. The emergency set (`crime`, `fire`, `accident`, `medical`, `natural_disaster`) is retired.
+- New light design and logo; the interface says "issues" and shows roles as Resident, Field officer and Admin (the API keeps `citizen`, `responder`, `admin`). Maps start over India. The landing page explains the service to residents.
+- Package names `@civicpulse/client`, `@civicpulse/server`; default database `civicpulse`; the refresh cookie is now `refresh_token`, so every user signs in once more.
+- Postman files renamed to `CivicPulse API` / `CivicPulse - Local`.
+
+### Added
+
+- **"Me too" support**: `POST` / `DELETE /api/v1/incidents/:id/support`. Responses carry `supportCount` and the caller's `supportedByMe`; broadcasts carry only the count. `GET /incidents?sort=most_supported` ranks by support. The reporter cannot back their own report; resolved reports cannot be backed.
+- **Proof photo to resolve**: photos have a `kind`, `report` or `resolution` (`?kind=` on upload), limited to 5 each. Resolving requires a resolution photo from the assigned responder or an admin; resolution photos stay while the incident is resolved. Resolved issues show the photos before and after.
+- `npm run db:migrate --workspace=server`: moves retired categories to `other`, adds support fields, tags existing photos as `report`. Safe to repeat.
+- Tests: support (8), resolution photos (6), migration (2), cluster bounds, a support broadcast check, client permission tests, and a Playwright "me too" spec; the dispatch spec now proves the fix before resolving.
+
 ### Fixed
+
+- The map opened zoomed in on a single spot whenever all incidents were in one city: at world zoom they formed one cluster, and the map fitted its centre at street level. Clusters now include `bounds`; the map fits the union of every cluster's bounds, and clicking a cluster zooms to its bounds.
 
 - Server logs:
   - Errors passed to the logger printed as `{}`, so startup failures, uncaught exceptions and unhandled rejections lost their message and stack. They now print the stack and the error's own fields (such as `code`).

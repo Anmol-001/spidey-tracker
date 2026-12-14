@@ -14,7 +14,7 @@ describe('GET /api/v1/incidents/:id (Incident Detail)', () => {
     const doc = await Incident.create({
       title: 'Hostage situation at Midtown Bank',
       description: 'Multiple hostages held inside vault area.',
-      category: 'crime',
+      category: 'roads',
       severity: 'critical',
       status: 'open',
       latitude: 40.758,

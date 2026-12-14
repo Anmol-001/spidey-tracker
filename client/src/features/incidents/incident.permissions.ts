@@ -1,5 +1,10 @@
 import type { AuthUser } from '../auth/auth.types';
-import type { Incident, IncidentAttachment, IncidentStatus } from './incident.types';
+import type {
+  Incident,
+  IncidentAttachment,
+  IncidentDetail,
+  IncidentStatus,
+} from './incident.types';
 
 type Actor = Pick<AuthUser, 'id' | 'role'>;
 type IncidentState = Pick<Incident, 'status' | 'assignedTo'>;
@@ -49,12 +54,39 @@ export function canTriage(incident: IncidentState, user: Actor): boolean {
   return user.role === 'admin' || isAssignee(incident, user);
 }
 
-/** Photos: the reporter, the assigned responder or an admin may add them */
+/** Photos of the problem: the reporter, the assigned responder or an admin may add them */
 export function canAddPhotos(incident: IncidentState & Pick<Incident, 'createdBy'>, user: Actor) {
   return user.role === 'admin' || incident.createdBy === user.id || incident.assignedTo === user.id;
 }
 
-/** A photo can be removed by whoever uploaded it, or an admin */
-export function canRemovePhoto(attachment: Pick<IncidentAttachment, 'uploadedBy'>, user: Actor) {
+/** Photos of the finished work: the assigned responder or an admin, until it is resolved */
+export function canAddResolutionPhotos(incident: IncidentState, user: Actor): boolean {
+  return (
+    incident.status !== 'resolved' && (user.role === 'admin' || incident.assignedTo === user.id)
+  );
+}
+
+/**
+ * A photo can be removed by whoever uploaded it, or an admin, except photos of the finished
+ * work while the incident is resolved: they are the evidence for the resolution
+ */
+export function canRemovePhoto(
+  attachment: Pick<IncidentAttachment, 'uploadedBy' | 'kind'>,
+  incident: Pick<Incident, 'status'>,
+  user: Actor,
+) {
+  if (attachment.kind === 'resolution' && incident.status === 'resolved') return false;
   return user.role === 'admin' || attachment.uploadedBy === user.id;
+}
+
+/** "Me too": residents other than the reporter, while the issue is unresolved */
+export function canSupport(incident: Pick<Incident, 'status' | 'createdBy'>, user: Actor) {
+  return (
+    user.role === 'citizen' && incident.createdBy !== user.id && incident.status !== 'resolved'
+  );
+}
+
+/** Resolving needs a photo of the finished work (the server enforces the same rule) */
+export function hasResolutionPhoto(incident: Pick<IncidentDetail, 'attachments'>): boolean {
+  return incident.attachments.some((a) => a.kind === 'resolution');
 }

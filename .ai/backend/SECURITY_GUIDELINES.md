@@ -18,6 +18,6 @@
 ## 4. Sessions
 
 - Access tokens are short-lived JWTs (`JWT_ACCESS_EXPIRES_IN`, 15 min) sent as `Authorization: Bearer`; the client keeps them in memory only, never in Web Storage.
-- Refresh tokens are opaque random values in the `spidey_refresh` cookie (httpOnly, `SameSite=Strict`, `Path=/api/v1/auth`, `Secure` in production). Store only their SHA-256 hash (`refresh_tokens`), rotate on every use, and revoke the family on reuse or logout.
+- Refresh tokens are opaque random values in the `refresh_token` cookie (httpOnly, `SameSite=Strict`, `Path=/api/v1/auth`, `Secure` in production). Store only their SHA-256 hash (`refresh_tokens`), rotate on every use, and revoke the family on reuse or logout.
 - Anything that takes access away from a user (deactivation) must also delete their refresh tokens and disconnect their sockets. A password change deletes the refresh tokens too.
 - Changes to a user's own credentials require the current password (`PATCH /users/me`), and a wrong one answers `403`: the client treats `401` as an expired session.

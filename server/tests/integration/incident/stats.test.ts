@@ -14,7 +14,7 @@ describe('GET /api/v1/incidents/stats', () => {
 
   const seed = (overrides: Record<string, unknown> = {}) =>
     Incident.create({
-      title: 'Web-slinger sighting',
+      title: 'Overflowing community bin',
       description: 'Spotted swinging between towers downtown.',
       category: 'other',
       latitude: 40.7,
@@ -61,10 +61,10 @@ describe('GET /api/v1/incidents/stats', () => {
     await createTestUser({ role: 'responder', username: 'gone_responder', isActive: false });
 
     const r = responder.user._id;
-    await seed({ category: 'fire', severity: 'critical' });
-    await seed({ category: 'fire', assignedTo: r });
+    await seed({ category: 'garbage', severity: 'critical' });
+    await seed({ category: 'garbage', assignedTo: r });
     await seed({ status: 'in_progress', assignedTo: r, severity: 'high' });
-    await seed({ status: 'resolved', assignedTo: r, category: 'medical' });
+    await seed({ status: 'resolved', assignedTo: r, category: 'water_supply' });
     await seed({ status: 'resolved', severity: 'low' });
     await seed({ status: 'in_progress', assignedTo: former._id });
 
@@ -74,8 +74,8 @@ describe('GET /api/v1/incidents/stats', () => {
     expect(stats.total).toBe(6);
     expect(stats.byStatus).toEqual({ open: 2, in_progress: 2, resolved: 2 });
     expect(stats.bySeverity).toEqual({ low: 1, medium: 3, high: 1, critical: 1 });
-    expect(stats.byCategory).toMatchObject({ fire: 2, medical: 1, other: 3, crime: 0 });
-    // Only the open, unassigned fire; the resolved unassigned one is done
+    expect(stats.byCategory).toMatchObject({ garbage: 2, water_supply: 1, other: 3, roads: 0 });
+    // Only the open, unassigned garbage report; the resolved unassigned one is done
     expect(stats.unassigned).toBe(1);
     expect(stats.workload).toEqual([
       { id: r.toString(), username: 'busy_responder', active: 2, resolved: 1 },

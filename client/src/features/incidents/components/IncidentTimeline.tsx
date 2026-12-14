@@ -62,11 +62,11 @@ export const IncidentTimeline: React.FC<IncidentTimelineProps> = ({ incident, cu
   ];
 
   return (
-    <ol className="relative border-l border-dark-700 ml-2 space-y-4">
+    <ol className="relative border-l border-slate-200 ml-2 space-y-4">
       {events.map((event) => (
         <li key={event.key} className="ml-4">
-          <span className="absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full bg-spider-500/80 border border-dark-900" />
-          <p className="text-sm text-slate-200">{event.text}</p>
+          <span className="absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full bg-brand-600/80 border border-slate-100" />
+          <p className="text-sm text-slate-800">{event.text}</p>
           <time dateTime={event.at} className="text-xs text-slate-500">
             {formatTimestamp(event.at)}
           </time>

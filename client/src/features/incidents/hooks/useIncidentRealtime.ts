@@ -19,7 +19,7 @@ interface IncidentProgress {
 }
 
 const PROGRESS_TEXT: Record<'assigned' | IncidentStatus | IncidentVerification, string> = {
-  assigned: 'A responder was assigned to your report:',
+  assigned: 'A field officer was assigned to your report:',
   in_progress: 'Work started on your report:',
   resolved: 'Your report was resolved:',
   open: 'Your report was reopened:',
@@ -56,7 +56,7 @@ export function useIncidentRealtime(onNotice: (notice: IncidentNotice) => void):
       });
     };
     const assigned = (incident: Incident) =>
-      onNoticeRef.current({ text: 'You were assigned a new incident:', incident });
+      onNoticeRef.current({ text: 'You were assigned a new issue:', incident });
     // incident:updated, sent alongside, refreshes the queries
     const progress = (event: IncidentProgress) =>
       onNoticeRef.current({ text: progressText(event), incident: event.incident });

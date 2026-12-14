@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Radar, X } from 'lucide-react';
+import { LocateFixed, X } from 'lucide-react';
 import { Alert } from '../../../components/ui/Alert';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Select';
@@ -19,7 +19,7 @@ export interface IncidentsMapViewProps {
 /** Incident clusters in the visible area, and a radar scan around the user */
 export const IncidentsMapView: React.FC<IncidentsMapViewProps> = ({ filters }) => {
   // The whole world until the map reports its first view
-  const [view, setView] = useState<{ zoom: number; bbox?: string }>({ zoom: 2 });
+  const [view, setView] = useState<{ zoom: number; bbox?: string }>({ zoom: 5 });
   const [radiusKm, setRadiusKm] = useState(5);
   const [scan, setScan] = useState<MapScan>();
   const { locate, locating, error: locateError } = useLocateUser();
@@ -49,17 +49,17 @@ export const IncidentsMapView: React.FC<IncidentsMapViewProps> = ({ filters }) =
         {scan ? (
           <Button variant="secondary" size="sm" onClick={() => setScan(undefined)}>
             <X className="h-4 w-4" aria-hidden="true" />
-            Stop scan
+            Show all areas
           </Button>
         ) : (
           <Button variant="outline" size="sm" isLoading={locating} onClick={() => void startScan()}>
-            {!locating && <Radar className="h-4 w-4" aria-hidden="true" />}
-            {locating ? 'Locating…' : 'Scan near me'}
+            {!locating && <LocateFixed className="h-4 w-4" aria-hidden="true" />}
+            {locating ? 'Locating…' : 'Issues near me'}
           </Button>
         )}
         <div className="w-32">
           <Select
-            label="Scan radius"
+            label="Distance"
             value={radiusKm}
             onChange={(e) => changeRadius(Number(e.target.value))}
           >
@@ -86,12 +86,12 @@ export const IncidentsMapView: React.FC<IncidentsMapViewProps> = ({ filters }) =
       <IncidentsOverviewMap clusters={data?.clusters ?? []} onViewChange={setView} scan={scan} />
       <p className="text-xs text-slate-500">
         {data
-          ? `${data.total} matching ${data.total === 1 ? 'incident' : 'incidents'}` +
+          ? `${data.total} matching ${data.total === 1 ? 'issue' : 'issues'}` +
             (view.bbox ? ' in this area' : '') +
             (scan ? ` within ${scan.radiusKm} km of you` : '') +
             '.' +
             (shown < data.total ? ' Zoom in to see the rest.' : '')
-          : 'Loading incidents…'}
+          : 'Loading issues…'}
       </p>
     </div>
   );

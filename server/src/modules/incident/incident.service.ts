@@ -11,21 +11,25 @@ import {
   IncidentClustersResponseDto,
   IncidentResponseDto,
   IncidentStatsResponseDto,
+  IncidentSupportResponseDto,
   PaginatedIncidentsResponseDto,
   UpdateIncidentStatusDto,
   UpdateIncidentVerificationDto,
 } from './incident.dto.js';
 import {
+  ATTACHMENT_KIND,
   ATTACHMENT_TYPES,
   INCIDENT_CATEGORY,
   INCIDENT_STATUS,
   INCIDENT_SEVERITY,
   INCIDENT_HISTORY_ACTION,
   INCIDENT_STATUS_TRANSITIONS,
+  INCIDENT_SORT,
   INCIDENT_VERIFICATION,
   MAX_ATTACHMENTS,
 } from './incident.constants.js';
 import {
+  AttachmentKind,
   AttachmentType,
   IIncident,
   IIncidentAttachment,
@@ -87,6 +91,10 @@ type ClusterRow = {
   count: number;
   latitude: number;
   longitude: number;
+  south: number;
+  west: number;
+  north: number;
+  east: number;
   first: { _id: Types.ObjectId; title: string; status: IncidentStatus };
 };
 
@@ -99,16 +107,31 @@ function countBy<K extends string>(keys: K[], rows: GroupCount[]): Record<K, num
   return counts;
 }
 
-type IncidentRecord = Omit<IIncident, 'history' | 'attachments'> & {
+type IncidentRecord = Omit<IIncident, 'history' | 'attachments' | 'supporters' | 'supportCount'> & {
   _id: Types.ObjectId;
   history?: IIncident['history'];
   attachments?: IIncident['attachments'];
+  // Missing on incidents stored before support existed (lean skips defaults) and on list reads
+  supporters?: IIncident['supporters'];
+  supportCount?: number;
 };
+
+/** Photos stored before kinds existed show the problem as reported */
+function kindOf(attachment: Pick<IIncidentAttachment, 'kind'>): AttachmentKind {
+  return attachment.kind ?? ATTACHMENT_KIND.REPORT;
+}
+
+/** Whether the viewer backed this incident; needs the `supporters` field loaded */
+function isSupportedBy(doc: IncidentRecord, viewerId: string): boolean {
+  return (doc.supporters ?? []).some((supporter) => supporter.toString() === viewerId);
+}
 
 /**
  * Maps a persisted incident to its sanitized response DTO
+ *
+ * @param supportedByMe - Whether the requesting user backed the incident
  */
-function toIncidentResponseDto(doc: IncidentRecord): IncidentResponseDto {
+function toIncidentResponseDto(doc: IncidentRecord, supportedByMe = false): IncidentResponseDto {
   return {
     id: doc._id.toString(),
     title: doc.title,
@@ -122,6 +145,8 @@ function toIncidentResponseDto(doc: IncidentRecord): IncidentResponseDto {
     address: doc.address ?? null,
     createdBy: doc.createdBy.toString(),
     assignedTo: doc.assignedTo ? doc.assignedTo.toString() : null,
+    supportCount: doc.supportCount ?? 0,
+    supportedByMe,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };
@@ -129,12 +154,15 @@ function toIncidentResponseDto(doc: IncidentRecord): IncidentResponseDto {
 
 /**
  * Maps a persisted incident to its detail DTO, including the audit trail
+ *
+ * @param viewerId - The requesting user, for `supportedByMe`
  */
 async function toIncidentDetailResponseDto(
   doc: IncidentRecord,
+  viewerId: string,
 ): Promise<IncidentDetailResponseDto> {
   const base = {
-    ...toIncidentResponseDto(doc),
+    ...toIncidentResponseDto(doc, isSupportedBy(doc, viewerId)),
     history: (doc.history ?? []).map((entry) => ({
       action: entry.action,
       actor: entry.actor.toString(),
@@ -147,6 +175,7 @@ async function toIncidentDetailResponseDto(
     })),
     attachments: (doc.attachments ?? []).map((a) => ({
       id: a.id,
+      kind: kindOf(a),
       contentType: a.contentType,
       size: a.size,
       uploadedBy: a.uploadedBy.toString(),
@@ -182,7 +211,7 @@ async function toIncidentDetailResponseDto(
  * MongoDB filter for the list and map queries (attribute, bounding-box and radius filters)
  */
 function buildIncidentFilter(
-  query: Omit<IncidentQueryInput, 'page' | 'limit'>,
+  query: Omit<IncidentQueryInput, 'page' | 'limit' | 'sort'>,
 ): QueryFilter<IIncidentDocument> {
   const filter: QueryFilter<IIncidentDocument> = {};
 
@@ -259,17 +288,26 @@ export class IncidentService {
   /**
    * Retrieves a paginated and filtered list of incident reports
    *
-   * @param query - Validated query parameters containing pagination and filters
+   * @param query - Validated query parameters containing pagination, ordering and filters
+   * @param viewerId - The requesting user, for `supportedByMe`
    * @returns Paginated incident list with metadata
    */
-  public async getIncidents(query: IncidentQueryInput): Promise<PaginatedIncidentsResponseDto> {
+  public async getIncidents(
+    query: IncidentQueryInput,
+    viewerId: string,
+  ): Promise<PaginatedIncidentsResponseDto> {
     const filter = buildIncidentFilter(query);
     const skip = (query.page - 1) * query.limit;
+    const sort: Record<string, 1 | -1> =
+      query.sort === INCIDENT_SORT.MOST_SUPPORTED
+        ? { supportCount: -1, createdAt: -1, _id: -1 }
+        : { createdAt: -1, _id: -1 };
 
     const [docs, total] = await Promise.all([
       Incident.find(filter)
-        .select('-history -attachments -location')
-        .sort({ createdAt: -1, _id: -1 })
+        // The supporter list can be long; whether the viewer is on it is looked up below
+        .select('-history -attachments -location -supporters')
+        .sort(sort)
         .skip(skip)
         .limit(query.limit)
         .lean()
@@ -277,8 +315,19 @@ export class IncidentService {
       Incident.countDocuments(filter).exec(),
     ]);
 
+    const supported = new Set(
+      (
+        await Incident.find({
+          _id: { $in: docs.map((doc) => doc._id) },
+          supporters: new Types.ObjectId(viewerId),
+        })
+          .distinct('_id')
+          .exec()
+      ).map((id) => id.toString()),
+    );
+
     return {
-      items: docs.map(toIncidentResponseDto),
+      items: docs.map((doc) => toIncidentResponseDto(doc, supported.has(doc._id.toString()))),
       pagination: buildPaginationMeta(query.page, query.limit, total),
     };
   }
@@ -332,6 +381,10 @@ export class IncidentService {
           count: { $sum: 1 },
           latitude: { $avg: '$latitude' },
           longitude: { $avg: '$longitude' },
+          south: { $min: '$latitude' },
+          north: { $max: '$latitude' },
+          west: { $min: '$longitude' },
+          east: { $max: '$longitude' },
           first: { $first: { _id: '$_id', title: '$title', status: '$status' } },
         },
       },
@@ -351,6 +404,7 @@ export class IncidentService {
         latitude: c.latitude,
         longitude: c.longitude,
         count: c.count,
+        bounds: { south: c.south, west: c.west, north: c.north, east: c.east },
         incident:
           c.count === 1
             ? { id: c.first._id.toString(), title: c.first.title, status: c.first.status }
@@ -363,17 +417,18 @@ export class IncidentService {
    * Retrieves a single incident report by unique ID
    *
    * @param id - 24-character hexadecimal incident ID
+   * @param viewerId - The requesting user, for `supportedByMe`
    * @returns Sanitized IncidentDetailResponseDto including audit trail
    * @throws ApiError 404 if incident does not exist
    */
-  public async getIncidentById(id: string): Promise<IncidentDetailResponseDto> {
+  public async getIncidentById(id: string, viewerId: string): Promise<IncidentDetailResponseDto> {
     const doc = await Incident.findById(id).lean().exec();
 
     if (!doc) {
       throw ApiError.notFound('Incident not found');
     }
 
-    return await toIncidentDetailResponseDto(doc);
+    return await toIncidentDetailResponseDto(doc, viewerId);
   }
 
   /**
@@ -542,7 +597,7 @@ export class IncidentService {
       throw new ApiError(409, 'Resolved incidents cannot be reassigned', 'CONFLICT');
     }
 
-    const detail = await toIncidentDetailResponseDto(doc);
+    const detail = await toIncidentDetailResponseDto(doc, actorId);
     incidentEvents.updated(detail);
     incidentEvents.assigned(detail, input.responderId);
     incidentEvents.progress(detail, INCIDENT_HISTORY_ACTION.ASSIGNED, actorId);
@@ -559,14 +614,18 @@ export class IncidentService {
    * @throws ApiError 403 if the actor is neither admin nor the assigned responder,
    *   or a non-admin attempts to reopen a resolved incident
    * @throws ApiError 404 if incident does not exist
-   * @throws ApiError 409 for invalid transitions, unassigned starts, or concurrent modification
+   * @throws ApiError 409 for invalid transitions, unassigned starts, resolving without a photo
+   *   of the finished work, or concurrent modification
    */
   public async updateIncidentStatus(
     id: string,
     input: UpdateIncidentStatusDto,
     actor: { id: string; role: UserRole },
   ): Promise<IncidentDetailResponseDto> {
-    const current = await Incident.findById(id).select('status assignedTo').lean().exec();
+    const current = await Incident.findById(id)
+      .select('status assignedTo attachments.kind')
+      .lean()
+      .exec();
 
     if (!current) {
       throw ApiError.notFound('Incident not found');
@@ -595,9 +654,27 @@ export class IncidentService {
       throw new ApiError(409, 'Incident must be assigned before work can start', 'CONFLICT');
     }
 
+    const resolving = input.status === INCIDENT_STATUS.RESOLVED;
+    const hasResolutionPhoto = (current.attachments ?? []).some(
+      (a) => kindOf(a) === ATTACHMENT_KIND.RESOLUTION,
+    );
+    if (resolving && !hasResolutionPhoto) {
+      throw new ApiError(
+        409,
+        'Add a photo of the finished work before marking this incident resolved',
+        'CONFLICT',
+      );
+    }
+
     // Optimistic concurrency: only apply if status and assignee are unchanged since the read
+    // (and, when resolving, the resolution photo is still there)
     const doc = await Incident.findOneAndUpdate(
-      { _id: id, status: current.status, assignedTo },
+      {
+        _id: id,
+        status: current.status,
+        assignedTo,
+        ...(resolving && { 'attachments.kind': ATTACHMENT_KIND.RESOLUTION }),
+      },
       {
         $set: { status: input.status },
         $push: {
@@ -623,7 +700,7 @@ export class IncidentService {
       );
     }
 
-    const detail = await toIncidentDetailResponseDto(doc);
+    const detail = await toIncidentDetailResponseDto(doc, actor.id);
     incidentEvents.updated(detail);
     incidentEvents.progress(detail, INCIDENT_HISTORY_ACTION.STATUS_CHANGED, actor.id);
     return detail;
@@ -663,10 +740,10 @@ export class IncidentService {
 
     if (!doc) {
       // Missing (404) or already set: nothing to record or announce
-      return this.getIncidentById(id);
+      return this.getIncidentById(id, actorId);
     }
 
-    const detail = await toIncidentDetailResponseDto(doc);
+    const detail = await toIncidentDetailResponseDto(doc, actorId);
     incidentEvents.updated(detail);
     incidentEvents.progress(detail, INCIDENT_HISTORY_ACTION.VERIFICATION_CHANGED, actorId);
     return detail;
@@ -727,7 +804,7 @@ export class IncidentService {
     }
 
     if (Object.keys(changes).length === 0) {
-      return this.getIncidentById(id);
+      return this.getIncidentById(id, actor.id);
     }
 
     // Staff checked the old text: an edited report has to be checked again
@@ -773,7 +850,7 @@ export class IncidentService {
       );
     }
 
-    const detail = await toIncidentDetailResponseDto(doc);
+    const detail = await toIncidentDetailResponseDto(doc, actor.id);
     incidentEvents.updated(detail);
     return detail;
   }
@@ -798,21 +875,27 @@ export class IncidentService {
   }
 
   /**
-   * Stores a photo for an incident (reporter, assigned responder or admin; at most 5)
+   * Stores a photo for an incident. Report photos (the problem as found) come from the
+   * reporter, the assigned responder or an admin; resolution photos (the finished work) from
+   * the assigned responder or an admin while the incident is unresolved. At most
+   * MAX_ATTACHMENTS of each kind.
    *
    * @param id - Incident ID
    * @param file - Raw request body
    * @param actor - Authenticated user identity uploading the photo
+   * @param kind - What the photo shows
    * @returns Updated IncidentDetailResponseDto
-   * @throws ApiError 403 if the actor may not add photos to this incident
+   * @throws ApiError 403 if the actor may not add this kind of photo to this incident
    * @throws ApiError 404 if incident does not exist
-   * @throws ApiError 409 if the incident already has the maximum number of photos
+   * @throws ApiError 409 if the incident already has the maximum number of photos of this kind,
+   *   or a resolution photo is added to a resolved incident
    * @throws ApiError 415 if the body is not a JPEG, PNG or WebP image
    */
   public async addAttachment(
     id: string,
     file: Buffer,
     actor: Actor,
+    kind: AttachmentKind = ATTACHMENT_KIND.REPORT,
   ): Promise<IncidentDetailResponseDto> {
     const contentType = detectImageType(file);
 
@@ -825,7 +908,7 @@ export class IncidentService {
     }
 
     const current = await Incident.findById(id)
-      .select('createdBy assignedTo attachments')
+      .select('createdBy assignedTo status attachments')
       .lean()
       .exec();
 
@@ -833,29 +916,46 @@ export class IncidentService {
       throw ApiError.notFound('Incident not found');
     }
 
-    const canAttach =
-      actor.role === USER_ROLES.ADMIN ||
-      current.createdBy.toString() === actor.id ||
-      current.assignedTo?.toString() === actor.id;
+    const isAdmin = actor.role === USER_ROLES.ADMIN;
+    const isAssignee = current.assignedTo?.toString() === actor.id;
+    const resolutionPhoto = kind === ATTACHMENT_KIND.RESOLUTION;
 
-    if (!canAttach) {
+    if (resolutionPhoto && !isAdmin && !isAssignee) {
+      throw ApiError.forbidden(
+        'Only the assigned responder or an admin can add photos of the finished work',
+      );
+    }
+    if (!resolutionPhoto && !isAdmin && !isAssignee && current.createdBy.toString() !== actor.id) {
       throw ApiError.forbidden(
         'Only the reporter, the assigned responder or an admin can add photos',
       );
     }
 
+    const resolvedAlready = new ApiError(
+      409,
+      'This incident is resolved; reopen it to add photos of new work',
+      'CONFLICT',
+    );
+    if (resolutionPhoto && current.status === INCIDENT_STATUS.RESOLVED) {
+      throw resolvedAlready;
+    }
+
     const limitReached = new ApiError(
       409,
-      `An incident can have at most ${MAX_ATTACHMENTS} photos`,
+      resolutionPhoto
+        ? `An incident can have at most ${MAX_ATTACHMENTS} photos of the finished work`
+        : `An incident can have at most ${MAX_ATTACHMENTS} report photos`,
       'CONFLICT',
     );
     // Incidents stored before photos existed have no attachments field (lean skips defaults)
-    if ((current.attachments?.length ?? 0) >= MAX_ATTACHMENTS) {
+    const sameKind = (current.attachments ?? []).filter((a) => kindOf(a) === kind).length;
+    if (sameKind >= MAX_ATTACHMENTS) {
       throw limitReached;
     }
 
     const attachment: IIncidentAttachment = {
       id: randomUUID(),
+      kind,
       contentType,
       size: file.length,
       uploadedBy: new Types.ObjectId(actor.id),
@@ -865,11 +965,23 @@ export class IncidentService {
     await fs.mkdir(config.uploadsDir, { recursive: true });
     await fs.writeFile(filePath, file, { flag: 'wx' });
 
-    // The array-length condition keeps concurrent uploads within the limit
+    // Counting this kind in the filter keeps concurrent uploads within the limit
+    const countOfKind = {
+      $size: {
+        $filter: {
+          input: { $ifNull: ['$attachments', []] },
+          cond: { $eq: [{ $ifNull: ['$$this.kind', ATTACHMENT_KIND.REPORT] }, kind] },
+        },
+      },
+    };
     let doc: IncidentRecord | null = null;
     try {
       doc = await Incident.findOneAndUpdate(
-        { _id: id, [`attachments.${MAX_ATTACHMENTS - 1}`]: { $exists: false } },
+        {
+          _id: id,
+          $expr: { $lt: [countOfKind, MAX_ATTACHMENTS] },
+          ...(resolutionPhoto && { status: { $ne: INCIDENT_STATUS.RESOLVED } }),
+        },
         { $push: { attachments: attachment } },
         { returnDocument: 'after', runValidators: true },
       )
@@ -881,13 +993,16 @@ export class IncidentService {
     }
 
     if (!doc) {
-      if (!(await Incident.exists({ _id: id }))) {
+      const now = await Incident.findById(id).select('status').lean().exec();
+      if (!now) {
         throw ApiError.notFound('Incident not found');
       }
-      throw limitReached;
+      throw resolutionPhoto && now.status === INCIDENT_STATUS.RESOLVED
+        ? resolvedAlready
+        : limitReached;
     }
 
-    const detail = await toIncidentDetailResponseDto(doc);
+    const detail = await toIncidentDetailResponseDto(doc, actor.id);
     incidentEvents.updated(detail);
     return detail;
   }
@@ -904,12 +1019,13 @@ export class IncidentService {
     id: string,
     attachmentId: string,
   ): Promise<{ filePath: string; contentType: AttachmentType }> {
-    const attachment = await this.findAttachment(id, attachmentId);
+    const { attachment } = await this.findAttachment(id, attachmentId);
     return { filePath: attachmentFile(attachment), contentType: attachment.contentType };
   }
 
   /**
-   * Removes a photo (its uploader or an admin)
+   * Removes a photo (its uploader or an admin). Photos of the finished work stay while the
+   * incident is resolved: they are the evidence for the resolution.
    *
    * @param id - Incident ID
    * @param attachmentId - Attachment UUID
@@ -917,20 +1033,31 @@ export class IncidentService {
    * @returns Updated IncidentDetailResponseDto
    * @throws ApiError 403 if the actor is neither the uploader nor an admin
    * @throws ApiError 404 if the incident or photo does not exist
+   * @throws ApiError 409 if the photo shows the finished work of a resolved incident
    */
   public async deleteAttachment(
     id: string,
     attachmentId: string,
     actor: Actor,
   ): Promise<IncidentDetailResponseDto> {
-    const attachment = await this.findAttachment(id, attachmentId);
+    const { attachment, status } = await this.findAttachment(id, attachmentId);
 
     if (actor.role !== USER_ROLES.ADMIN && attachment.uploadedBy.toString() !== actor.id) {
       throw ApiError.forbidden('Only the uploader or an admin can remove this photo');
     }
 
+    const evidence = kindOf(attachment) === ATTACHMENT_KIND.RESOLUTION;
+    const keepsEvidence = new ApiError(
+      409,
+      'Photos of the finished work stay while the incident is resolved; reopen it first',
+      'CONFLICT',
+    );
+    if (evidence && status === INCIDENT_STATUS.RESOLVED) {
+      throw keepsEvidence;
+    }
+
     const doc = await Incident.findOneAndUpdate(
-      { _id: id },
+      { _id: id, ...(evidence && { status: { $ne: INCIDENT_STATUS.RESOLVED } }) },
       { $pull: { attachments: { id: attachmentId } } },
       { returnDocument: 'after' },
     )
@@ -938,28 +1065,124 @@ export class IncidentService {
       .exec();
 
     if (!doc) {
-      throw ApiError.notFound('Incident not found');
+      if (!(await Incident.exists({ _id: id }))) {
+        throw ApiError.notFound('Incident not found');
+      }
+      throw keepsEvidence;
     }
 
     await fs.rm(attachmentFile(attachment), { force: true });
-    const detail = await toIncidentDetailResponseDto(doc);
+    const detail = await toIncidentDetailResponseDto(doc, actor.id);
     incidentEvents.updated(detail);
     return detail;
   }
 
-  private async findAttachment(id: string, attachmentId: string): Promise<IIncidentAttachment> {
+  /**
+   * Backs a report ("me too"). Repeating it changes nothing.
+   *
+   * @param id - Incident ID
+   * @param userId - The supporting user
+   * @returns The incident's support count and the user's support
+   * @throws ApiError 400 if the user reported the incident
+   * @throws ApiError 404 if incident does not exist
+   * @throws ApiError 409 if the incident is resolved
+   */
+  public async supportIncident(id: string, userId: string): Promise<IncidentSupportResponseDto> {
+    const user = new Types.ObjectId(userId);
+
+    // Supporting is not an edit of the report, so it leaves updatedAt alone
+    const doc = await Incident.findOneAndUpdate(
+      {
+        _id: id,
+        createdBy: { $ne: user },
+        status: { $ne: INCIDENT_STATUS.RESOLVED },
+        supporters: { $ne: user },
+      },
+      { $push: { supporters: user }, $inc: { supportCount: 1 } },
+      {
+        returnDocument: 'after',
+        timestamps: false,
+        projection: '-history -attachments -supporters',
+      },
+    )
+      .lean()
+      .exec();
+
+    if (doc) {
+      incidentEvents.updated(toIncidentResponseDto(doc, true));
+      return { id, supportCount: doc.supportCount ?? 0, supportedByMe: true };
+    }
+
+    const current = await Incident.findOne({ _id: id, supporters: user })
+      .select('supportCount')
+      .lean()
+      .exec();
+    if (current) {
+      // Already supported: nothing to do
+      return { id, supportCount: current.supportCount ?? 0, supportedByMe: true };
+    }
+
+    const incident = await Incident.findById(id).select('createdBy status').lean().exec();
+    if (!incident) {
+      throw ApiError.notFound('Incident not found');
+    }
+    if (incident.createdBy.toString() === userId) {
+      throw ApiError.badRequest('You reported this incident, so it already counts you');
+    }
+    throw new ApiError(409, 'Resolved incidents cannot be supported', 'CONFLICT');
+  }
+
+  /**
+   * Withdraws a user's support. Withdrawing support the user never gave changes nothing.
+   *
+   * @param id - Incident ID
+   * @param userId - The user withdrawing support
+   * @returns The incident's support count and the user's support
+   * @throws ApiError 404 if incident does not exist
+   */
+  public async withdrawSupport(id: string, userId: string): Promise<IncidentSupportResponseDto> {
+    const user = new Types.ObjectId(userId);
+
+    const doc = await Incident.findOneAndUpdate(
+      { _id: id, supporters: user },
+      { $pull: { supporters: user }, $inc: { supportCount: -1 } },
+      {
+        returnDocument: 'after',
+        timestamps: false,
+        projection: '-history -attachments -supporters',
+      },
+    )
+      .lean()
+      .exec();
+
+    if (doc) {
+      incidentEvents.updated(toIncidentResponseDto(doc, false));
+      return { id, supportCount: doc.supportCount ?? 0, supportedByMe: false };
+    }
+
+    const current = await Incident.findById(id).select('supportCount').lean().exec();
+    if (!current) {
+      throw ApiError.notFound('Incident not found');
+    }
+    return { id, supportCount: current.supportCount ?? 0, supportedByMe: false };
+  }
+
+  private async findAttachment(
+    id: string,
+    attachmentId: string,
+  ): Promise<{ attachment: IIncidentAttachment; status: IncidentStatus }> {
     const doc = await Incident.findOne(
       { _id: id, 'attachments.id': attachmentId },
-      { 'attachments.$': 1 },
+      { 'attachments.$': 1, status: 1 },
     )
       .lean()
       .exec();
     const attachment = doc?.attachments[0];
 
-    if (!attachment) {
+    if (!doc || !attachment) {
       throw ApiError.notFound('Attachment not found');
     }
-    return attachment;
+    return { attachment, status: doc.status };
   }
 }
 

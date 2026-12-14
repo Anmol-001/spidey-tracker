@@ -1,41 +1,46 @@
 # UI Design System & Tokens
 
+CivicPulse uses a light, calm civic look: white surfaces on a soft grey canvas, one teal brand colour, and status colours used only for meaning.
+
 ## 1. Color Palette
 
-### Dark Background Hierarchy
+### Neutrals (Tailwind `slate`)
 
-- `dark-950`: `#050811` (Root Canvas / Viewport)
-- `dark-900`: `#0b1120` (Surface Background / App Frame)
-- `dark-850`: `#0f172a` (Card Background / Raised Surface)
-- `dark-800`: `#1e293b` (Subtle Borders / Dividers)
-- `dark-700`: `#334155` (Elevated Interactive Borders)
+- `slate-50`: Page canvas (`body`, layout background)
+- `white`: Surfaces (cards, navbar, inputs)
+- `slate-200`: Borders and dividers; `slate-300` for input borders
+- Text: `slate-900` headings, `slate-700` body, `slate-600` secondary, `slate-500` captions, `slate-400` hints and placeholders
 
-### Spider-Man Crimson Accents
+### Brand (`brand`, CivicPulse teal, defined in `tailwind.config.ts`)
 
-- `spider-600`: `#dc2626`
-- `spider-500`: `#e53935` (Primary Interactive Brand)
-- `spider-400`: `#f87171` (Hover States / Focus Rings)
+- `brand-600`: `#147a70` (primary buttons, logo, scan circle; white text passes WCAG AA)
+- `brand-700`: `#13625b` (hover, links and accent text)
+- `brand-50` / `brand-200`: tinted backgrounds and borders (badges, icon tiles, outline buttons)
+- `brand-500`: focus rings
 
-### Telemetry & Radar Accents
+### Meaning
 
-- `radar-500`: `#06b6d4` (Cyan Data Streams)
-- `radar-400`: `#22d3ee` (Radar Glows)
-- `alert-500`: `#f59e0b` (Caution / Warning)
-- `alert-danger`: `#ef4444` (Critical Incident)
-- `success-500`: `#10b981` (Online / Healthy)
+- Status: `amber` open, `sky` in progress / info, `emerald` resolved / healthy, `red` errors, dismissed and critical
+- Tints follow the pattern `bg-<colour>-50 text-<colour>-700 border-<colour>-200`
+- Map markers use the darker 600 shades so they read on light map tiles
 
 ---
 
 ## 2. Typography
 
-- **Headings & Badges**: `Outfit`, sans-serif (`font-heading`)
+- **Headings & wordmark**: `Outfit`, sans-serif (`font-heading`)
 - **Body & Controls**: `Inter`, sans-serif (`font-sans`)
-- **Telemetry & Logs**: `JetBrains Mono`, monospace (`font-mono`)
+- **Code & technical values**: `JetBrains Mono`, monospace (`font-mono`), used sparingly
 
 ---
 
-## 3. Glassmorphism Standards
+## 3. Surfaces
 
-- Background: `bg-dark-900/70` with `backdrop-blur-md`
-- Border: `border border-slate-800/80`
-- Inner Glow: `shadow-[0_0_25px_rgba(229,57,53,0.05)]`
+- `.surface-card`: `bg-white border border-slate-200 shadow-sm` (defined in `styles/index.css`)
+- `.surface-card-hover`: border turns `brand-300` and the shadow lifts on hover, for clickable cards
+- Rounded corners: `rounded-xl` for cards, `rounded-lg` for controls, `rounded-full` for badges
+
+## 4. Language
+
+- Users see "issues" and "reports", not "incidents"; roles show as Resident, Field officer and Admin (`ROLE_LABELS`). The API keeps the generic names (`incidents`, `citizen`, `responder`).
+- Write for residents of Indian cities: plain words, Indian place names in examples, dates in the viewer's locale.

@@ -70,12 +70,15 @@ describe('PATCH /api/v1/users/me', () => {
     const res = await api
       .patch('/api/v1/users/me')
       .set(headers)
-      .send({ currentPassword, username: 'new_name', email: 'New.Name@Spidey.test' })
+      .send({ currentPassword, username: 'new_name', email: 'New.Name@CivicPulse.test' })
       .expect(200);
 
-    expect(res.body.data).toMatchObject({ username: 'new_name', email: 'new.name@spidey.test' });
+    expect(res.body.data).toMatchObject({
+      username: 'new_name',
+      email: 'new.name@civicpulse.test',
+    });
     expect(res.body.data.passwordHash).toBeUndefined();
-    await login('new.name@spidey.test', currentPassword).expect(200);
+    await login('new.name@civicpulse.test', currentPassword).expect(200);
   });
 
   it('changes the password and ends every existing session', async () => {

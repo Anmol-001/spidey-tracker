@@ -1,8 +1,8 @@
 {
-  "name": "spidey-tracker-monorepo",
+  "name": "civicpulse-monorepo",
   "version": "1.0.0",
   "private": true,
-  "description": "Production-grade sighting and incident tracker monorepo",
+  "description": "CivicPulse: civic issue reporting for Indian cities (MERN monorepo)",
   "workspaces": [
     "client",
     "server"
@@ -47,14 +47,16 @@
     ]
   },
   "keywords": [
-    "incident-tracker",
-    "spidey-tracker",
+    "civic-tech",
+    "civicpulse",
+    "issue-reporting",
+    "india",
     "monorepo",
     "mern",
     "typescript",
     "clean-architecture"
   ],
-  "author": "Spidey Tracker Engineering Team",
+  "author": "Anmol Kumar",
   "license": "MIT",
   "overrides": {
     "ws": "^8.23.0"

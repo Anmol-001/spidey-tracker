@@ -1,5 +1,6 @@
 import { Document, Model, Types } from 'mongoose';
 import {
+  ATTACHMENT_KIND,
   ATTACHMENT_TYPES,
   INCIDENT_STATUS,
   INCIDENT_SEVERITY,
@@ -19,6 +20,7 @@ export type IncidentVerification =
 export type IncidentHistoryAction =
   (typeof INCIDENT_HISTORY_ACTION)[keyof typeof INCIDENT_HISTORY_ACTION];
 export type AttachmentType = keyof typeof ATTACHMENT_TYPES;
+export type AttachmentKind = (typeof ATTACHMENT_KIND)[keyof typeof ATTACHMENT_KIND];
 
 /**
  * Audit trail entry recorded atomically with each assignment or status change
@@ -41,6 +43,8 @@ export interface IIncidentHistoryEntry {
  */
 export interface IIncidentAttachment {
   id: string;
+  /** Missing on photos stored before kinds existed; those count as `report` */
+  kind?: AttachmentKind;
   contentType: AttachmentType;
   size: number;
   uploadedBy: Types.ObjectId;
@@ -66,6 +70,10 @@ export interface IIncident {
   location?: { type: 'Point'; coordinates: [number, number] };
   history: IIncidentHistoryEntry[];
   attachments: IIncidentAttachment[];
+  /** Users who backed the report ("me too"); never the reporter */
+  supporters: Types.ObjectId[];
+  /** Length of `supporters`, stored so lists can sort by it */
+  supportCount: number;
   createdAt: Date;
   updatedAt: Date;
 }

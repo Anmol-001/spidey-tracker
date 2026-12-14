@@ -2,46 +2,47 @@
 
 ## Project Overview
 
-**Project:** Spidey Tracker
+**Project:** CivicPulse (formerly Spidey Tracker)
 
 **Architecture:** Full-Stack MERN Monorepo
 
 **Development Methodology:** Sprint-Based Development
 
-**Current Status:** Complete: v1 scope delivered (Sprints 1–6.4) ✅
+**Current Status:** v1 delivered (Sprints 1–6.4); Sprint 7.0 rebranded it as CivicPulse ✅
 
 ---
 
 # Sprint Progress
 
-| Sprint      | Status      | Description                                                                             |
-| ----------- | ----------- | --------------------------------------------------------------------------------------- |
-| Sprint 1    | ✅ Complete | Project foundation, monorepo setup, health module, shared architecture                  |
-| Sprint 1.1  | ✅ Complete | Architectural refinement, cleanup, documentation improvements                           |
-| Sprint 2.1  | ✅ Complete | User registration, authentication module, password hashing, validation                  |
-| Sprint 2.2  | ✅ Complete | User login, JWT access token generation, login validation, secure authentication        |
-| Sprint 2.3  | ✅ Complete | JWT authentication middleware, protected routes, authenticated user endpoint            |
-| Sprint 2.4  | ✅ Complete | User profile module, service, controller, routes, GET /api/v1/users/me, DTO             |
-| Sprint 2.5  | ✅ Complete | Role-based authorization middleware (authorizeRoles), role-aware request context        |
-| Sprint 3.1  | ✅ Complete | Incident domain constants, types, and Mongoose persistence model                        |
-| Sprint 3.2  | ✅ Complete | Create Incident API (POST /api/v1/incidents), Zod validation, backend defaults          |
-| Sprint 3.3  | ✅ Complete | Incident Retrieval APIs (GET /api/v1/incidents, GET /api/v1/incidents/:id)              |
-| Sprint 3.4  | ✅ Complete | Backend Hardening (Rate limiting, active account checks, 1MB payload cap, profile opt)  |
-| Sprint 3.5  | ✅ Complete | Automated Testing (Vitest, Supertest, MongoMemoryServer, integration & unit suites)     |
-| Sprint 3.6  | ✅ Complete | Incident assignment, status lifecycle, audit history, optimistic concurrency            |
-| Sprint 3.7  | ✅ Complete | Admin bootstrap CLI, user directory & role/status management APIs                       |
-| Sprint 3.8  | ✅ Complete | Frontend foundation: auth flow, authenticated API client, role-protected routes         |
-| Sprint 3.9  | ✅ Complete | Incident experience: map-picker reporting, filtered list, detail + lifecycle actions    |
-| Sprint 3.10 | ✅ Complete | Admin console, incident map view, "Reported by me", usernames in history                |
-| Sprint 4.0  | ✅ Complete | Real-time updates: authenticated Socket.IO, live refresh, assignment notices            |
-| Sprint 5.0  | ✅ Complete | Production readiness: Docker, CI, config hardening, readiness probe, deployment guide   |
-| Sprint 5.1  | ✅ Complete | Refresh-token sessions (httpOnly cookie, rotation, reuse detection), Zod 4 upgrade      |
-| Sprint 5.2  | ✅ Complete | Dashboard & analytics: `GET /incidents/stats` aggregation, live `/dashboard` page       |
-| Sprint 6.0  | ✅ Complete | Incident editing & severity triage, admin delete, bbox / radius geo queries, Mongoose 9 |
-| Sprint 6.1  | ✅ Complete | Photo attachments (up to 5, local disk / Docker volume, EXIF stripped in the browser)   |
-| Sprint 6.2  | ✅ Complete | Playwright E2E suite in CI, tag-driven release workflow (GHCR image + GitHub release)   |
-| Sprint 6.3  | ✅ Complete | Map clustering, radar scan ("Scan near me", "Use my location"), live reporter notices   |
-| Sprint 6.4  | ✅ Complete | Report verification, live system metrics for admins, profile and password editing       |
+| Sprint      | Status      | Description                                                                                |
+| ----------- | ----------- | ------------------------------------------------------------------------------------------ |
+| Sprint 1    | ✅ Complete | Project foundation, monorepo setup, health module, shared architecture                     |
+| Sprint 1.1  | ✅ Complete | Architectural refinement, cleanup, documentation improvements                              |
+| Sprint 2.1  | ✅ Complete | User registration, authentication module, password hashing, validation                     |
+| Sprint 2.2  | ✅ Complete | User login, JWT access token generation, login validation, secure authentication           |
+| Sprint 2.3  | ✅ Complete | JWT authentication middleware, protected routes, authenticated user endpoint               |
+| Sprint 2.4  | ✅ Complete | User profile module, service, controller, routes, GET /api/v1/users/me, DTO                |
+| Sprint 2.5  | ✅ Complete | Role-based authorization middleware (authorizeRoles), role-aware request context           |
+| Sprint 3.1  | ✅ Complete | Incident domain constants, types, and Mongoose persistence model                           |
+| Sprint 3.2  | ✅ Complete | Create Incident API (POST /api/v1/incidents), Zod validation, backend defaults             |
+| Sprint 3.3  | ✅ Complete | Incident Retrieval APIs (GET /api/v1/incidents, GET /api/v1/incidents/:id)                 |
+| Sprint 3.4  | ✅ Complete | Backend Hardening (Rate limiting, active account checks, 1MB payload cap, profile opt)     |
+| Sprint 3.5  | ✅ Complete | Automated Testing (Vitest, Supertest, MongoMemoryServer, integration & unit suites)        |
+| Sprint 3.6  | ✅ Complete | Incident assignment, status lifecycle, audit history, optimistic concurrency               |
+| Sprint 3.7  | ✅ Complete | Admin bootstrap CLI, user directory & role/status management APIs                          |
+| Sprint 3.8  | ✅ Complete | Frontend foundation: auth flow, authenticated API client, role-protected routes            |
+| Sprint 3.9  | ✅ Complete | Incident experience: map-picker reporting, filtered list, detail + lifecycle actions       |
+| Sprint 3.10 | ✅ Complete | Admin console, incident map view, "Reported by me", usernames in history                   |
+| Sprint 4.0  | ✅ Complete | Real-time updates: authenticated Socket.IO, live refresh, assignment notices               |
+| Sprint 5.0  | ✅ Complete | Production readiness: Docker, CI, config hardening, readiness probe, deployment guide      |
+| Sprint 5.1  | ✅ Complete | Refresh-token sessions (httpOnly cookie, rotation, reuse detection), Zod 4 upgrade         |
+| Sprint 5.2  | ✅ Complete | Dashboard & analytics: `GET /incidents/stats` aggregation, live `/dashboard` page          |
+| Sprint 6.0  | ✅ Complete | Incident editing & severity triage, admin delete, bbox / radius geo queries, Mongoose 9    |
+| Sprint 6.1  | ✅ Complete | Photo attachments (up to 5, local disk / Docker volume, EXIF stripped in the browser)      |
+| Sprint 6.2  | ✅ Complete | Playwright E2E suite in CI, tag-driven release workflow (GHCR image + GitHub release)      |
+| Sprint 6.3  | ✅ Complete | Map clustering, radar scan ("Scan near me", "Use my location"), live reporter notices      |
+| Sprint 6.4  | ✅ Complete | Report verification, live system metrics for admins, profile and password editing          |
+| Sprint 7.0  | ✅ Complete | CivicPulse: civic categories and design, "me too" support, proof photo to resolve, map fit |
 
 ---
 
@@ -209,7 +210,8 @@ None scheduled: the PRD's v1 scope is complete, including the verification statu
 | Dashboard           | ████████████████████ 100% |
 | Attachments         | ████████████████████ 100% |
 | E2E & Release       | ████████████████████ 100% |
+| CivicPulse rebrand  | ████████████████████ 100% |
 
 ---
 
-**Last Updated:** 2026-12-13
+**Last Updated:** 2026-12-14

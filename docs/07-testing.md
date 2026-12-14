@@ -2,7 +2,7 @@
 
 ## 1. Automated Testing Architecture & Philosophy (Sprint 3.5)
 
-Spidey Tracker follows an observable-behavior-first automated testing strategy built on top of **Vitest**, **Supertest**, and **MongoDB Memory Server**.
+CivicPulse follows an observable-behavior-first automated testing strategy built on top of **Vitest**, **Supertest**, and **MongoDB Memory Server**.
 
 ### 1.1 Testing Philosophy
 

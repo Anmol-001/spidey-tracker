@@ -17,7 +17,7 @@ export const Pagination: React.FC<PaginationProps> = ({ pagination, onPageChange
     >
       Previous
     </Button>
-    <span className="text-slate-400">
+    <span className="text-slate-500">
       Page {pagination.page} of {pagination.totalPages} · {pagination.total} total
     </span>
     <Button

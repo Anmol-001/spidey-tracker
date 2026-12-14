@@ -5,18 +5,22 @@ export const INCIDENT_STATUSES = ['open', 'in_progress', 'resolved'] as const;
 export const INCIDENT_VERIFICATIONS = ['unverified', 'verified', 'dismissed'] as const;
 export const INCIDENT_SEVERITIES = ['low', 'medium', 'high', 'critical'] as const;
 export const INCIDENT_CATEGORIES = [
-  'crime',
-  'fire',
-  'accident',
-  'medical',
-  'natural_disaster',
+  'roads',
+  'garbage',
+  'streetlights',
+  'water_supply',
+  'drainage',
+  'stray_animals',
+  'trees',
   'other',
 ] as const;
+export const INCIDENT_SORTS = ['newest', 'most_supported'] as const;
 
 export type IncidentStatus = (typeof INCIDENT_STATUSES)[number];
 export type IncidentVerification = (typeof INCIDENT_VERIFICATIONS)[number];
 export type IncidentSeverity = (typeof INCIDENT_SEVERITIES)[number];
 export type IncidentCategory = (typeof INCIDENT_CATEGORIES)[number];
+export type IncidentSort = (typeof INCIDENT_SORTS)[number];
 
 export const STATUS_LABELS: Record<IncidentStatus, string> = {
   open: 'Open',
@@ -38,12 +42,19 @@ export const SEVERITY_LABELS: Record<IncidentSeverity, string> = {
 };
 
 export const CATEGORY_LABELS: Record<IncidentCategory, string> = {
-  crime: 'Crime',
-  fire: 'Fire',
-  accident: 'Accident',
-  medical: 'Medical',
-  natural_disaster: 'Natural disaster',
+  roads: 'Roads & potholes',
+  garbage: 'Garbage & waste',
+  streetlights: 'Streetlights',
+  water_supply: 'Water supply',
+  drainage: 'Drainage & sewage',
+  stray_animals: 'Stray animals',
+  trees: 'Trees',
   other: 'Other',
+};
+
+export const SORT_LABELS: Record<IncidentSort, string> = {
+  newest: 'Newest first',
+  most_supported: 'Most supported',
 };
 
 export interface Incident {
@@ -60,6 +71,10 @@ export interface Incident {
   address: string | null;
   createdBy: string;
   assignedTo: string | null;
+  /** How many residents backed the report ("me too") */
+  supportCount: number;
+  /** Whether the signed-in user backed it */
+  supportedByMe: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -78,16 +93,27 @@ export interface IncidentHistoryEntry {
 }
 
 /** Photo metadata; the image is downloaded with the access token (see AttachmentImage) */
+export type AttachmentKind = 'report' | 'resolution';
+
 export interface IncidentAttachment {
   id: string;
+  /** `report`: the problem as found; `resolution`: the finished work */
+  kind: AttachmentKind;
   contentType: 'image/jpeg' | 'image/png' | 'image/webp';
   size: number;
   uploadedBy: string;
   uploadedAt: string;
 }
 
-/** Mirrors MAX_ATTACHMENTS in server/src/modules/incident/incident.constants.ts */
+/** Photos allowed per kind; mirrors MAX_ATTACHMENTS in server/src/modules/incident/incident.constants.ts */
 export const MAX_ATTACHMENTS = 5;
+
+/** POST/DELETE /api/v1/incidents/:id/support */
+export interface IncidentSupport {
+  id: string;
+  supportCount: number;
+  supportedByMe: boolean;
+}
 
 /** Fields accepted by PATCH /api/v1/incidents/:id (who may change which is enforced server-side) */
 export type IncidentChanges = Partial<
@@ -126,6 +152,7 @@ export interface IncidentStats {
 /** Query parameters accepted by GET /api/v1/incidents */
 export interface IncidentFilters {
   page?: number;
+  sort?: IncidentSort;
   status?: IncidentStatus;
   verification?: IncidentVerification;
   severity?: IncidentSeverity;
@@ -138,7 +165,7 @@ export interface IncidentFilters {
 }
 
 /** Query parameters accepted by GET /api/v1/incidents/clusters */
-export type IncidentClusterParams = Omit<IncidentFilters, 'page' | 'limit'> & {
+export type IncidentClusterParams = Omit<IncidentFilters, 'page' | 'limit' | 'sort'> & {
   /** Map zoom: sets how close incidents must be to share a cluster */
   zoom: number;
   /** Radius search: all three together */
@@ -153,6 +180,8 @@ export interface IncidentCluster {
   latitude: number;
   longitude: number;
   count: number;
+  /** Smallest box holding every incident in the cluster */
+  bounds: { south: number; west: number; north: number; east: number };
   /** The incident itself when the cluster holds just one */
   incident: Pick<Incident, 'id' | 'title' | 'status'> | null;
 }

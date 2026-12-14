@@ -10,12 +10,12 @@ export function buildIncidentPayload(
 ): CreateIncidentInput {
   const id = counter++;
   return {
-    title: `Suspicious activity reported #${id}`,
-    description: `Armed robbery attempt witnessed at local store branch #${id}.`,
-    category: 'crime',
-    latitude: 40.7128,
-    longitude: -74.006,
-    address: `${id} Wall St, New York, NY`,
+    title: `Pothole near the bus stop #${id}`,
+    description: `Deep pothole in the left lane near bus stop #${id}; two-wheelers keep swerving.`,
+    category: 'roads',
+    latitude: 18.5204,
+    longitude: 73.8567,
+    address: `${id} FC Road, Shivajinagar, Pune`,
     ...overrides,
   };
 }

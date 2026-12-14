@@ -15,11 +15,11 @@ export const AuthCard: React.FC<AuthCardProps> = ({ title, subtitle, children, f
   <div className="flex-1 flex items-center justify-center px-4 py-12">
     <Card hoverEffect={false} className="w-full max-w-md space-y-6">
       <div className="space-y-1">
-        <h1 className="font-heading font-bold text-2xl text-white">{title}</h1>
-        <p className="text-sm text-slate-400">{subtitle}</p>
+        <h1 className="font-heading font-bold text-2xl text-slate-900">{title}</h1>
+        <p className="text-sm text-slate-600">{subtitle}</p>
       </div>
       {children}
-      <p className="text-xs text-slate-400 text-center">{footer}</p>
+      <p className="text-xs text-slate-600 text-center">{footer}</p>
     </Card>
   </div>
 );

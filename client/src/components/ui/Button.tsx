@@ -8,17 +8,16 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const baseStyles =
-  'inline-flex items-center justify-center font-medium rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-dark-950 disabled:opacity-50 disabled:cursor-not-allowed select-none active:scale-[0.98]';
+  'inline-flex items-center justify-center font-medium rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white disabled:opacity-50 disabled:cursor-not-allowed select-none active:scale-[0.98]';
 
 const variants = {
   primary:
-    'bg-spider-500 hover:bg-spider-600 text-white shadow-lg shadow-spider-500/25 focus:ring-spider-500 border border-spider-400/30',
+    'bg-brand-600 hover:bg-brand-700 text-white shadow-sm focus:ring-brand-500 border border-brand-700/20',
   secondary:
-    'bg-dark-800 hover:bg-dark-700 text-slate-200 border border-dark-600 focus:ring-slate-400',
-  outline:
-    'border border-spider-500/50 hover:bg-spider-500/10 text-spider-400 hover:text-spider-300 focus:ring-spider-500',
-  ghost: 'hover:bg-dark-800 text-slate-300 hover:text-white focus:ring-slate-500',
-  danger: 'bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-600/25 focus:ring-red-500',
+    'bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-sm focus:ring-slate-400',
+  outline: 'border border-brand-300 bg-white hover:bg-brand-50 text-brand-700 focus:ring-brand-500',
+  ghost: 'hover:bg-slate-100 text-slate-600 hover:text-slate-900 focus:ring-slate-400',
+  danger: 'bg-red-600 hover:bg-red-700 text-white shadow-sm focus:ring-red-500',
 };
 
 const sizes = {

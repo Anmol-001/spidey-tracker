@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Create a report to help us improve Spidey Tracker
+about: Create a report to help us improve CivicPulse
 title: '[BUG] '
 labels: 'bug'
 assignees: ''

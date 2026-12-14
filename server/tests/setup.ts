@@ -12,7 +12,7 @@ process.env['JWT_ACCESS_EXPIRES_IN'] = '15m';
 process.env['CORS_ORIGIN'] = 'http://localhost:5173';
 process.env['LOG_LEVEL'] = 'error';
 // Photos uploaded by tests go to a throwaway directory per test file
-process.env['UPLOADS_DIR'] = fs.mkdtempSync(path.join(os.tmpdir(), 'spidey-uploads-'));
+process.env['UPLOADS_DIR'] = fs.mkdtempSync(path.join(os.tmpdir(), 'civicpulse-uploads-'));
 
 beforeAll(async () => {
   await connectTestDb();

@@ -79,4 +79,4 @@ jobs:
     needs: quality-gates
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t spidey-tracker:ci .
+      - run: docker build -t civicpulse:ci .

@@ -4,7 +4,7 @@ Before approving or merging any PR into `main`, verify:
 
 ### 1. Architecture & Domain Separation
 
-- [ ] Backend contains zero Spider-Man specific business logic or hardcoded terminology.
+- [ ] Backend contains no product branding or civic-specific logic beyond the incident category list.
 - [ ] Layered separation of concerns is maintained (`Routes` -> `Controllers` -> `Services`).
 - [ ] No direct database queries or raw Mongoose operations inside controllers.
 

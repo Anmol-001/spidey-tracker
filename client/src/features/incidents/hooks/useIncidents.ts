@@ -9,12 +9,14 @@ import {
   getIncidentClusters,
   getIncidentStats,
   listIncidents,
+  setIncidentSupport,
   updateIncident,
   updateIncidentStatus,
   updateIncidentVerification,
   uploadAttachment,
 } from '../services/incident.api';
 import type {
+  AttachmentKind,
   IncidentChanges,
   IncidentClusterParams,
   IncidentDetail,
@@ -85,8 +87,22 @@ export function useUpdateIncident(id: string) {
   return useIncidentMutation((changes: IncidentChanges) => updateIncident(id, changes));
 }
 
-export function useUploadAttachment(id: string) {
-  return useIncidentMutation((photo: Blob) => uploadAttachment(id, photo));
+export function useUploadAttachment(id: string, kind: AttachmentKind = 'report') {
+  return useIncidentMutation((photo: Blob) => uploadAttachment(id, photo, kind));
+}
+
+/** "Me too": patches the cached detail and lists with the new count, then refreshes lists */
+export function useIncidentSupport(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (support: boolean) => setIncidentSupport(id, support),
+    onSuccess: ({ supportCount, supportedByMe }) => {
+      queryClient.setQueryData<IncidentDetail>(detailKey(id), (detail) =>
+        detail ? { ...detail, supportCount, supportedByMe } : detail,
+      );
+      void queryClient.invalidateQueries({ queryKey: [...INCIDENTS_QUERY_KEY, 'list'] });
+    },
+  });
 }
 
 export function useDeleteAttachment(id: string) {

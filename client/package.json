@@ -1,9 +1,9 @@
 {
-  "name": "@spidey-tracker/client",
+  "name": "@civicpulse/client",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Production-grade React frontend for Spidey Tracker incident tracking platform",
+  "description": "React frontend for CivicPulse, civic issue reporting for Indian cities",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",

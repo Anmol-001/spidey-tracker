@@ -24,7 +24,7 @@ services:
     volumes:
       - uploads:/app/uploads
     environment:
-      MONGODB_URI: mongodb://mongo:27017/spidey_tracker
+      MONGODB_URI: mongodb://mongo:27017/civicpulse
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET (32+ random characters)}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5000}
       TRUST_PROXY: ${TRUST_PROXY:-0}

@@ -9,11 +9,11 @@ export const RegisterPage: React.FC = () => {
   return (
     <AuthCard
       title="Create account"
-      subtitle="Report incidents and follow their progress."
+      subtitle="Report civic issues in your ward and follow them until they are fixed."
       footer={
         <>
           Already registered?{' '}
-          <Link to="/login" state={location.state} className="text-spider-400 hover:underline">
+          <Link to="/login" state={location.state} className="text-brand-700 hover:underline">
             Sign in
           </Link>
         </>

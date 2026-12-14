@@ -2,9 +2,9 @@
 
 ## 1. Domain-Agnostic Core Mandate
 
-The backend architecture is strictly decoupled from Spider-Man branding. All models, routes, services, and event channels use generalized terminology:
+The backend architecture is strictly decoupled from product branding (CivicPulse, formerly Spidey Tracker). All models, routes, services, and event channels use generalized terminology; the incident category list is the single white-label point:
 
-- `entities`, `incidents`, `sightings`, `signals`, `telemetry`
+- `entities`, `incidents`, `supporters`, `attachments` (`kind: report | resolution`), `telemetry`
 - `coordinates`, `location`, `timestamp`, `metadata`
 - `verificationStatus`, `priority`, `resolution`
 

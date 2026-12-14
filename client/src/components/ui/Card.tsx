@@ -13,11 +13,7 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   return (
     <div
-      className={cn(
-        'glass-card rounded-xl p-6 border border-dark-700/60',
-        hoverEffect && 'glass-card-hover',
-        className,
-      )}
+      className={cn('surface-card rounded-xl p-6', hoverEffect && 'surface-card-hover', className)}
       {...props}
     >
       {children}

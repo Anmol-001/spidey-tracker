@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { reportIncidentSchema } from './incident.schemas';
 
 const valid = {
-  title: 'Fire on 5th',
-  description: 'Smoke coming out of the second floor.',
-  category: 'fire',
-  latitude: 40.7,
-  longitude: -74,
+  title: 'Garbage not collected',
+  description: 'Bins on Lane 4 have not been emptied for a week.',
+  category: 'garbage',
+  latitude: 18.52,
+  longitude: 73.86,
   address: '',
 };
 

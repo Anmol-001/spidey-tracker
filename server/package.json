@@ -1,8 +1,8 @@
 {
-  "name": "@spidey-tracker/server",
+  "name": "@civicpulse/server",
   "version": "1.0.0",
   "private": true,
-  "description": "Production-grade backend server for Spidey Tracker incident tracking platform",
+  "description": "Express API for CivicPulse, civic issue reporting for Indian cities",
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "admin:promote": "tsx src/scripts/promote-admin.ts"
+    "admin:promote": "tsx src/scripts/promote-admin.ts",
+    "db:migrate": "tsx src/scripts/migrate.ts"
   },
   "dependencies": {
     "@types/jsonwebtoken": "^9.0.10",

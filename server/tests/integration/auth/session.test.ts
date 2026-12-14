@@ -11,7 +11,7 @@ const PASSWORD = 'CorrectPassword123!';
 function refreshSetCookie(res: Response): string | undefined {
   const cookies: unknown = res.headers['set-cookie'];
   return (Array.isArray(cookies) ? (cookies as string[]) : []).find((c) =>
-    c.startsWith('spidey_refresh='),
+    c.startsWith('refresh_token='),
   );
 }
 
@@ -23,7 +23,7 @@ function requestCookie(res: Response): string {
 }
 
 const isCleared = (res: Response): boolean =>
-  /^spidey_refresh=;.*Expires=Thu, 01 Jan 1970/.test(refreshSetCookie(res) ?? '');
+  /^refresh_token=;.*Expires=Thu, 01 Jan 1970/.test(refreshSetCookie(res) ?? '');
 
 async function signIn() {
   const user = await createTestUser({ password: PASSWORD });
@@ -113,7 +113,7 @@ describe('Refresh-token sessions', () => {
 
   it('rejects a missing, unknown or expired refresh token, and inactive users', async () => {
     expect((await refresh().expect(401)).body.error.code).toBe('UNAUTHORIZED');
-    await refresh('spidey_refresh=not-a-real-token').expect(401);
+    await refresh('refresh_token=not-a-real-token').expect(401);
 
     const expired = await signIn();
     await RefreshToken.updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });

@@ -82,10 +82,11 @@ describe('PATCH /api/v1/incidents/:id', () => {
     await patch({ severity: 'high' }, responder.headers).expect(403);
 
     await Incident.updateOne({ _id: incidentId }, { assignedTo: responder.user._id });
-    const res = await patch({ severity: 'critical', category: 'fire' }, responder.headers).expect(
-      200,
-    );
-    expect(res.body.data).toMatchObject({ severity: 'critical', category: 'fire' });
+    const res = await patch(
+      { severity: 'critical', category: 'garbage' },
+      responder.headers,
+    ).expect(200);
+    expect(res.body.data).toMatchObject({ severity: 'critical', category: 'garbage' });
     await patch({ title: 'Rewritten by responder' }, responder.headers).expect(403);
   });
 

@@ -7,7 +7,7 @@ test('the reporter is told live when their report is assigned and work starts', 
   page,
   request,
 }) => {
-  const title = `Gas smell ${unique()}`;
+  const title = `Garbage pile ${unique()}`;
   const { id, email } = await reportIncidentViaApi(request, title);
   await signIn(page, email);
 
@@ -25,7 +25,7 @@ test('the reporter is told live when their report is assigned and work starts', 
       data: { responderId },
     });
     expect(assigned.status()).toBe(200);
-    await expect(notice).toContainText('A responder was assigned to your report:', {
+    await expect(notice).toContainText('A field officer was assigned to your report:', {
       timeout: 2000,
     });
   }).toPass();

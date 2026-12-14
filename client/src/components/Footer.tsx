@@ -1,25 +1,18 @@
 import React from 'react';
-import { Terminal, Shield, Globe } from 'lucide-react';
+import { LogoMark } from './Logo';
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="border-t border-dark-800 bg-dark-950/90 py-8 mt-auto">
+    <footer className="border-t border-slate-200 bg-white py-8 mt-auto">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-3 text-xs text-slate-400">
-          <Shield className="h-4 w-4 text-spider-500" />
-          <span>Spidey Tracker © 2026</span>
+        <div className="flex items-center gap-2.5 text-sm text-slate-600">
+          <LogoMark className="h-6 w-6" />
+          <span>CivicPulse © 2026</span>
         </div>
 
-        <div className="flex items-center gap-6 text-xs text-slate-500">
-          <div className="flex items-center gap-1.5 hover:text-slate-300 transition-colors">
-            <Terminal className="h-3.5 w-3.5 text-spider-400" />
-            <span>MERN Stack</span>
-          </div>
-          <div className="flex items-center gap-1.5 hover:text-slate-300 transition-colors">
-            <Globe className="h-3.5 w-3.5 text-web-400" />
-            <span>Generic Tracking Core</span>
-          </div>
-        </div>
+        <p className="text-xs text-slate-500 text-center md:text-right">
+          Report civic issues in your ward and follow them until they are fixed.
+        </p>
       </div>
     </footer>
   );

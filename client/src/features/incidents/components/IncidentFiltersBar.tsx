@@ -44,7 +44,7 @@ export const IncidentFiltersBar: React.FC<IncidentFiltersBarProps> = ({
 }) => (
   <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
     <Select label="Show" value={values.scope} onChange={(e) => onChange('scope', e.target.value)}>
-      <option value="">All incidents</option>
+      <option value="">All issues</option>
       {scopeOptions.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}

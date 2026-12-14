@@ -9,11 +9,11 @@ export const LoginPage: React.FC = () => {
   return (
     <AuthCard
       title="Sign in"
-      subtitle="Access the incident network."
+      subtitle="Report issues and follow them until they are fixed."
       footer={
         <>
           No account?{' '}
-          <Link to="/register" state={location.state} className="text-spider-400 hover:underline">
+          <Link to="/register" state={location.state} className="text-brand-700 hover:underline">
             Create one
           </Link>
         </>

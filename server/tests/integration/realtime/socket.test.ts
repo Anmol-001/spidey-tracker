@@ -90,6 +90,29 @@ describe('Socket.IO real-time gateway', () => {
     expect(payload['status']).toBe('open');
   });
 
+  it('broadcasts new support counts without anyone’s supportedByMe', async () => {
+    const watcher = await createAuthenticatedUser('citizen');
+    const reporter = await createAuthenticatedUser('citizen');
+    const supporter = await createAuthenticatedUser('citizen');
+    const created = await api
+      .post('/api/v1/incidents')
+      .set(reporter.headers)
+      .send(buildIncidentPayload())
+      .expect(201);
+    const socket = await connect(watcher.token);
+
+    const event = nextEvent(socket, 'incident:updated');
+    await api
+      .post(`/api/v1/incidents/${created.body.data.id}/support`)
+      .set(supporter.headers)
+      .expect(200);
+
+    const payload = await event;
+    expect(payload['supportCount']).toBe(1);
+    // The supporter's own flag must not reach the watcher
+    expect(payload).not.toHaveProperty('supportedByMe');
+  });
+
   it('notifies only the assignee with incident:assigned and everyone with incident:updated', async () => {
     const admin = await createAuthenticatedUser('admin');
     const responder = await createAuthenticatedUser('responder');

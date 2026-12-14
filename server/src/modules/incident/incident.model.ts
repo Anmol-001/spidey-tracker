@@ -1,5 +1,6 @@
 import { Schema, model, models } from 'mongoose';
 import {
+  ATTACHMENT_KIND,
   ATTACHMENT_TYPES,
   INCIDENT_STATUS,
   INCIDENT_CATEGORY,
@@ -120,6 +121,11 @@ const incidentSchema = new Schema<IIncidentDocument, IIncidentModel>(
         {
           _id: false,
           id: { type: String, required: true },
+          kind: {
+            type: String,
+            enum: Object.values(ATTACHMENT_KIND),
+            default: ATTACHMENT_KIND.REPORT,
+          },
           contentType: { type: String, enum: Object.keys(ATTACHMENT_TYPES), required: true },
           size: { type: Number, required: true },
           uploadedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
@@ -127,6 +133,15 @@ const incidentSchema = new Schema<IIncidentDocument, IIncidentModel>(
         },
       ],
       default: [],
+    },
+    supporters: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+      default: [],
+    },
+    supportCount: {
+      type: Number,
+      default: 0,
+      min: [0, 'Support count cannot be negative'],
     },
   },
   {
@@ -147,6 +162,9 @@ incidentSchema.index({ createdAt: -1 });
 
 // Compound index for feed filtering and ordering
 incidentSchema.index({ status: 1, createdAt: -1 });
+
+// "Most supported" ordering of the feed
+incidentSchema.index({ supportCount: -1, createdAt: -1 });
 
 // Radius queries ($geoWithin on location) and map bounding boxes (latitude / longitude ranges)
 incidentSchema.index({ location: '2dsphere' });

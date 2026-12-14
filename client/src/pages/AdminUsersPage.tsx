@@ -9,16 +9,11 @@ import { Badge } from '../components/ui/Badge';
 import { getApiErrorMessage } from '../utils/apiError';
 import { formatTimestamp } from '../utils/formatters';
 import { useAuth } from '../features/auth/hooks/useAuth';
-import type { UserRole } from '../features/auth/auth.types';
+import { ROLE_LABELS, type UserRole } from '../features/auth/auth.types';
 import { useUpdateUser, useUsers } from '../features/users/hooks/useUsers';
 import type { UserFilters } from '../features/users/services/user.api';
 
 const ROLES: readonly UserRole[] = ['citizen', 'responder', 'admin'];
-const ROLE_LABELS: Record<UserRole, string> = {
-  citizen: 'Citizen',
-  responder: 'Responder',
-  admin: 'Admin',
-};
 
 export const AdminUsersPage: React.FC = () => {
   const { user: me } = useAuth();
@@ -44,10 +39,10 @@ export const AdminUsersPage: React.FC = () => {
   return (
     <div className="max-w-5xl w-full mx-auto px-4 py-10 space-y-6">
       <div className="space-y-1">
-        <h1 className="font-heading font-bold text-2xl text-white">Users</h1>
-        <p className="text-sm text-slate-400">
-          Grant responder or admin roles and deactivate accounts. Deactivation signs the user out
-          immediately.
+        <h1 className="font-heading font-bold text-2xl text-slate-900">Users</h1>
+        <p className="text-sm text-slate-600">
+          Make residents field officers or admins, or deactivate accounts. Deactivation signs the
+          user out immediately.
         </p>
       </div>
 
@@ -78,12 +73,12 @@ export const AdminUsersPage: React.FC = () => {
       ) : isError ? (
         <Alert>{getApiErrorMessage(error)}</Alert>
       ) : data.items.length === 0 ? (
-        <p className="text-sm text-slate-400 py-10 text-center">No users match these filters.</p>
+        <p className="text-sm text-slate-600 py-10 text-center">No users match these filters.</p>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-xl border border-dark-700">
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className={isFetching ? 'w-full text-sm opacity-60' : 'w-full text-sm'}>
-              <thead className="bg-dark-900 text-left text-xs text-slate-400">
+              <thead className="bg-white text-left text-xs text-slate-600">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">
                     User
@@ -100,19 +95,19 @@ export const AdminUsersPage: React.FC = () => {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-dark-800">
+              <tbody className="divide-y divide-slate-200">
                 {data.items.map((u) => {
                   const isSelf = u.id === me?.id;
                   const busy = updateUser.isPending && updateUser.variables.id === u.id;
                   return (
-                    <tr key={u.id} className="bg-dark-950/40">
+                    <tr key={u.id} className="bg-slate-50">
                       <td className="px-4 py-3">
-                        <div className="font-medium text-slate-100">
+                        <div className="font-medium text-slate-900">
                           {u.username} {isSelf && <span className="text-slate-500">(you)</span>}
                         </div>
                         <div className="text-xs text-slate-500">{u.email}</div>
                       </td>
-                      <td className="hidden sm:table-cell px-4 py-3 text-slate-400">
+                      <td className="hidden sm:table-cell px-4 py-3 text-slate-600">
                         {formatTimestamp(u.createdAt)}
                       </td>
                       <td className="px-4 py-3">
@@ -130,7 +125,7 @@ export const AdminUsersPage: React.FC = () => {
                               changes: { role: e.target.value as UserRole },
                             })
                           }
-                          className="rounded-lg bg-dark-950/80 border border-dark-700 px-2 py-1 text-sm text-slate-100 disabled:opacity-50"
+                          className="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1 text-sm text-slate-900 disabled:opacity-50"
                         >
                           {ROLES.map((r) => (
                             <option key={r} value={r}>

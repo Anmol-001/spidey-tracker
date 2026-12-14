@@ -22,14 +22,14 @@ export const RealtimeNotifications: React.FC = () => {
   return (
     <div aria-live="polite" className="fixed bottom-4 right-4 z-[1000] max-w-sm">
       {notice && (
-        <div className="glass-card rounded-xl border border-spider-500/40 p-4 flex gap-3 items-start">
-          <BellRing className="h-5 w-5 text-spider-400 shrink-0" aria-hidden="true" />
+        <div className="surface-card rounded-xl border border-brand-200 p-4 flex gap-3 items-start">
+          <BellRing className="h-5 w-5 text-brand-700 shrink-0" aria-hidden="true" />
           <div className="flex-1 text-sm">
-            <p className="text-slate-200">{notice.text}</p>
+            <p className="text-slate-800">{notice.text}</p>
             <Link
               to={`/incidents/${notice.incident.id}`}
               onClick={() => setNotice(null)}
-              className="font-semibold text-spider-400 hover:underline"
+              className="font-semibold text-brand-700 hover:underline"
             >
               {notice.incident.title}
             </Link>
@@ -38,7 +38,7 @@ export const RealtimeNotifications: React.FC = () => {
             type="button"
             onClick={() => setNotice(null)}
             aria-label="Dismiss notification"
-            className="text-slate-400 hover:text-white"
+            className="text-slate-600 hover:text-slate-900"
           >
             <X className="h-4 w-4" />
           </button>

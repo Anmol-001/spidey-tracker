@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   canAddPhotos,
+  canAddResolutionPhotos,
   canAssignIncident,
   canEditReport,
   canRemovePhoto,
+  canSupport,
   canTriage,
   canVerify,
   getAvailableStatusActions,
+  hasResolutionPhoto,
 } from './incident.permissions';
 
 const admin = { id: 'a1', role: 'admin' as const };
@@ -81,9 +84,50 @@ describe('photo permissions', () => {
   });
 
   it('lets the uploader or an admin remove a photo', () => {
-    expect(canRemovePhoto({ uploadedBy: 'c1' }, citizen)).toBe(true);
-    expect(canRemovePhoto({ uploadedBy: 'c1' }, admin)).toBe(true);
-    expect(canRemovePhoto({ uploadedBy: 'c1' }, responder)).toBe(false);
+    const photo = { uploadedBy: 'c1', kind: 'report' as const };
+    expect(canRemovePhoto(photo, incident, citizen)).toBe(true);
+    expect(canRemovePhoto(photo, incident, admin)).toBe(true);
+    expect(canRemovePhoto(photo, incident, responder)).toBe(false);
+  });
+
+  it('lets only the assignee and admins add photos of the finished work, until resolved', () => {
+    expect(canAddResolutionPhotos(incident, responder)).toBe(true);
+    expect(canAddResolutionPhotos(incident, admin)).toBe(true);
+    expect(canAddResolutionPhotos(incident, citizen)).toBe(false);
+    expect(canAddResolutionPhotos(incident, otherResponder)).toBe(false);
+    expect(canAddResolutionPhotos({ ...incident, status: 'resolved' }, admin)).toBe(false);
+  });
+
+  it('keeps photos of the finished work while the issue is resolved', () => {
+    const proof = { uploadedBy: 'r1', kind: 'resolution' as const };
+    expect(canRemovePhoto(proof, { status: 'in_progress' }, responder)).toBe(true);
+    expect(canRemovePhoto(proof, { status: 'resolved' }, responder)).toBe(false);
+    expect(canRemovePhoto(proof, { status: 'resolved' }, admin)).toBe(false);
+  });
+
+  it('needs a photo of the finished work before resolving', () => {
+    const photo = (kind: 'report' | 'resolution') => ({
+      id: kind,
+      kind,
+      contentType: 'image/png' as const,
+      size: 1,
+      uploadedBy: 'r1',
+      uploadedAt: '2026-12-14T00:00:00.000Z',
+    });
+    expect(hasResolutionPhoto({ attachments: [photo('report')] })).toBe(false);
+    expect(hasResolutionPhoto({ attachments: [photo('report'), photo('resolution')] })).toBe(true);
+  });
+});
+
+describe('canSupport', () => {
+  const incident = { status: 'open' as const, createdBy: 'c1' };
+  const neighbour = { id: 'c2', role: 'citizen' as const };
+
+  it('lets other residents back an unresolved report', () => {
+    expect(canSupport(incident, neighbour)).toBe(true);
+    expect(canSupport(incident, citizen)).toBe(false); // the reporter
+    expect(canSupport({ ...incident, status: 'resolved' }, neighbour)).toBe(false);
+    expect(canSupport(incident, responder)).toBe(false);
   });
 });
 
