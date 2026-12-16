@@ -1,5 +1,5 @@
 import React from 'react';
-import { Card } from '../components/ui/Card';
+import { PageHeader } from '../components/ui/PageHeader';
 import { Badge } from '../components/ui/Badge';
 import { useAuth } from '../features/auth/hooks/useAuth';
 import { ProfileForm } from '../features/auth/components/ProfileForm';
@@ -18,35 +18,44 @@ export const AccountPage: React.FC = () => {
   // Rendered inside RequireAuth, so user is always present here
   if (!user) return null;
 
-  const rows = [
-    { label: 'Username', value: user.username },
-    { label: 'Email', value: user.email },
-    { label: 'Member since', value: new Date(user.createdAt).toLocaleDateString() },
-  ];
+  const memberSince = new Date(user.createdAt).toLocaleDateString('en-IN', {
+    dateStyle: 'long',
+  });
 
   return (
-    <div className="max-w-2xl w-full mx-auto px-4 py-10 space-y-6">
-      <Card hoverEffect={false} className="space-y-6">
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="font-heading font-bold text-2xl text-slate-900">Your account</h1>
-          <Badge variant={user.role === 'citizen' ? 'secondary' : 'info'}>
-            {ROLE_LABELS[user.role]}
-          </Badge>
-        </div>
-        <p className="text-sm text-slate-600">{ROLE_DESCRIPTIONS[user.role]}</p>
-        <dl className="divide-y divide-slate-200 border-y border-slate-200">
-          {rows.map((row) => (
-            <div key={row.label} className="flex justify-between gap-4 py-3 text-sm">
-              <dt className="text-slate-600">{row.label}</dt>
-              <dd className="text-slate-900 font-medium">{row.value}</dd>
+    <div className="mx-auto w-full max-w-reading space-y-12 px-4 py-10 sm:px-6 sm:py-12">
+      <section className="space-y-6">
+        <PageHeader title="Your account" />
+        <div className="flex items-start gap-4 border-y border-line py-6">
+          <span
+            aria-hidden="true"
+            className="heading-display flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-100 text-2xl uppercase text-brand-800"
+          >
+            {user.username.slice(0, 1)}
+          </span>
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="truncate text-lg font-semibold text-ink">{user.username}</p>
+              <Badge variant={user.role === 'citizen' ? 'secondary' : 'primary'}>
+                {ROLE_LABELS[user.role]}
+              </Badge>
             </div>
-          ))}
-        </dl>
-      </Card>
-      <Card hoverEffect={false} className="space-y-4">
-        <h2 className="font-heading font-semibold text-slate-900">Edit profile</h2>
+            <p className="truncate text-ink-muted">{user.email}</p>
+            <p className="pt-2 text-ink">{ROLE_DESCRIPTIONS[user.role]}</p>
+            <p className="text-sm text-ink-faint">Member since {memberSince}</p>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="profile-heading" className="space-y-6">
+        <div className="space-y-1">
+          <h2 id="profile-heading" className="heading-display text-3xl">
+            Edit profile
+          </h2>
+          <p className="text-ink-muted">Change your name, email or password.</p>
+        </div>
         <ProfileForm user={user} />
-      </Card>
+      </section>
     </div>
   );
 };

@@ -3,39 +3,74 @@ import { cn } from '../../utils/cn';
 
 /** Shared control styling for Input, Select and Textarea */
 export const FIELD_CLASS =
-  'w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500';
-export const FIELD_ERROR_CLASS = 'border-red-400 focus:ring-red-500/40 focus:border-red-500';
+  'w-full rounded-md border border-line-strong bg-white px-3 text-[0.9375rem] text-ink placeholder:text-ink-faint transition-colors hover:border-ink-muted focus-visible:border-brand-600 disabled:cursor-not-allowed disabled:bg-mist disabled:opacity-70';
+export const FIELD_ERROR_CLASS = 'border-brick hover:border-brick focus-visible:ring-brick';
+export const LABEL_CLASS = 'text-sm font-medium text-ink';
+export const ERROR_TEXT_CLASS = 'text-sm text-brick';
+export const HINT_TEXT_CLASS = 'text-sm text-ink-faint';
 
-export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+export interface FieldProps {
   label: string;
   error?: string | undefined;
+  /** One line under the label that helps fill the field in */
+  hint?: string | undefined;
 }
 
+/** Label, hint and error wiring shared by every form control */
+export function useFieldIds(id: string | undefined, error?: string, hint?: string) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  const errorId = `${fieldId}-error`;
+  const hintId = `${fieldId}-hint`;
+  const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined;
+  return { fieldId, errorId, hintId, describedBy };
+}
+
+export const FieldFrame: React.FC<
+  FieldProps & { fieldId: string; errorId: string; hintId: string; children: React.ReactNode }
+> = ({ label, error, hint, fieldId, errorId, hintId, children }) => (
+  <div className="flex flex-col gap-1.5">
+    <label htmlFor={fieldId} className={LABEL_CLASS}>
+      {label}
+    </label>
+    {hint && (
+      <p id={hintId} className={cn(HINT_TEXT_CLASS, '-mt-1')}>
+        {hint}
+      </p>
+    )}
+    {children}
+    {error && (
+      <p id={errorId} className={ERROR_TEXT_CLASS}>
+        {error}
+      </p>
+    )}
+  </div>
+);
+
+export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement>, FieldProps {}
+
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, className, id, ...props }, ref) => {
-    const generatedId = useId();
-    const inputId = id ?? generatedId;
-    const errorId = `${inputId}-error`;
+  ({ label, error, hint, className, id, ...props }, ref) => {
+    const { fieldId, errorId, hintId, describedBy } = useFieldIds(id, error, hint);
 
     return (
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={inputId} className="text-xs font-medium text-slate-700">
-          {label}
-        </label>
+      <FieldFrame
+        label={label}
+        error={error}
+        hint={hint}
+        fieldId={fieldId}
+        errorId={errorId}
+        hintId={hintId}
+      >
         <input
           ref={ref}
-          id={inputId}
+          id={fieldId}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          className={cn(FIELD_CLASS, error && FIELD_ERROR_CLASS, className)}
+          aria-describedby={describedBy}
+          className={cn(FIELD_CLASS, 'h-10', error && FIELD_ERROR_CLASS, className)}
           {...props}
         />
-        {error && (
-          <p id={errorId} className="text-xs text-red-600">
-            {error}
-          </p>
-        )}
-      </div>
+      </FieldFrame>
     );
   },
 );

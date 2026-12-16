@@ -20,7 +20,7 @@ export const LoginForm: React.FC = () => {
     <form
       onSubmit={handleSubmit((values) => login.mutate(values))}
       noValidate
-      className="space-y-4"
+      className="space-y-5"
     >
       {login.isError && <Alert>{getApiErrorMessage(login.error)}</Alert>}
       <Input
@@ -37,7 +37,7 @@ export const LoginForm: React.FC = () => {
         error={errors.password?.message}
         {...register('password')}
       />
-      <Button type="submit" className="w-full" isLoading={login.isPending}>
+      <Button type="submit" size="lg" className="w-full" isLoading={login.isPending}>
         Sign in
       </Button>
     </form>

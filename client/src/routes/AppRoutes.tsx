@@ -13,7 +13,7 @@ export const router = createBrowserRouter([
     hydrateFallbackElement: <Spinner />,
     children: [
       {
-        // Code-split: framer-motion is only used here
+        // Code-split: only visitors who open the landing page download it
         index: true,
         lazy: () => import('../pages/HomePage').then((m) => ({ Component: m.HomePage })),
       },

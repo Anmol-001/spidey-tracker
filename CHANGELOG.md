@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed: a modern, minimal interface
+
+Every screen was redesigned. See `.ai/frontend/UI_DESIGN_SYSTEM.md`.
+
+- **Type**: Anek Latin, self-hosted with its width axis (condensed for titles, normal for text), with Anek Devanagari for Marathi and Hindi. Google Fonts (Inter, Outfit, JetBrains Mono) are no longer loaded.
+- **The kerb**: an issue's status is drawn as three painted segments, Open, In progress and Resolved, in list rows, on the issue page (with the date of each stage), on the landing page and on the dashboard. Map markers follow the same colours.
+- **Layout**: one white page with hairlines instead of cards; a header with an account menu (sign-out moved into it) and a menu on phones; the service status shows as a banner only when something is wrong, and in the footer.
+- **Issues**: compact filters folded behind a button on phones, a clear-filters action, loading placeholders, empty states that say what to do, relative times, a severity meter, backers count per row.
+- **Issue page**: status, severity and verification under the title, the kerb with dates, staff actions first on phones, "Get directions", before/after photos without repeating them below.
+- **Report form**: category tiles with icons, photo previews before sending, sections for what, where and photos.
+- **Dashboard**: one lead figure (unresolved issues), the status split as a segmented bar, values at the bar tips, a validated teal ramp for severity, tooltips on keyboard focus too.
+- **Admin**: users table with role pickers and status dots; system page with live readings and the service status (moved from the landing page).
+- Fixed: the not-found page still used Spidey Tracker wording.
+- Removed `framer-motion` (the one animation is CSS) and the unused `Card` component.
+
 ### Changed: Spidey Tracker is now CivicPulse
 
 The app is now **CivicPulse**, for reporting civic issues in Indian cities and following them until they are fixed.

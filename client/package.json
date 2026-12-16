@@ -14,11 +14,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/anek-devanagari": "^5.3.1",
+    "@fontsource-variable/anek-latin": "^5.3.1",
     "@hookform/resolvers": "^5.9.2",
     "@tanstack/react-query": "^5.64.2",
     "axios": "^1.7.9",
     "clsx": "^2.1.1",
-    "framer-motion": "^12.0.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.473.0",
     "react": "^18.3.1",

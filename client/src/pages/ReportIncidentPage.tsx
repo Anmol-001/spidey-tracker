@@ -1,18 +1,13 @@
 import React from 'react';
-import { Card } from '../components/ui/Card';
+import { PageHeader } from '../components/ui/PageHeader';
 import { ReportIncidentForm } from '../features/incidents/components/ReportIncidentForm';
 
 export const ReportIncidentPage: React.FC = () => (
-  <div className="max-w-2xl w-full mx-auto px-4 py-10">
-    <Card hoverEffect={false} className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="font-heading font-bold text-2xl text-slate-900">Report an issue</h1>
-        <p className="text-sm text-slate-600">
-          Say what the problem is and where. Your ward team will check it, set its priority and send
-          a field officer.
-        </p>
-      </div>
-      <ReportIncidentForm />
-    </Card>
+  <div className="mx-auto w-full max-w-reading space-y-8 px-4 py-10 sm:px-6 sm:py-12">
+    <PageHeader
+      title="Report an issue"
+      description="Say what the problem is and where. Your ward team will check it, set its priority and send a field officer."
+    />
+    <ReportIncidentForm />
   </div>
 );

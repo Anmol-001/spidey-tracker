@@ -1,9 +1,10 @@
 import React from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { ShieldOff } from 'lucide-react';
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Lock } from 'lucide-react';
 import { Spinner } from '../../../components/ui/Spinner';
 import { Alert } from '../../../components/ui/Alert';
-import { Button } from '../../../components/ui/Button';
+import { Button, buttonClass } from '../../../components/ui/Button';
+import { EmptyState } from '../../../components/ui/EmptyState';
 import { useAuth } from '../hooks/useAuth';
 import type { UserRole } from '../auth.types';
 
@@ -26,10 +27,10 @@ export const RequireAuth: React.FC<RequireAuthProps> = ({ roles }) => {
 
   if (status === 'error') {
     return (
-      <div className="flex-1 flex items-center justify-center p-6">
-        <div className="space-y-3 max-w-sm">
+      <div className="mx-auto w-full max-w-reading flex-1 px-4 py-16 sm:px-6">
+        <div className="space-y-4">
           <Alert>We couldn&apos;t load your account. The server may be unavailable.</Alert>
-          <Button variant="secondary" size="sm" onClick={retry}>
+          <Button variant="secondary" onClick={retry}>
             Try again
           </Button>
         </div>
@@ -43,10 +44,19 @@ export const RequireAuth: React.FC<RequireAuthProps> = ({ roles }) => {
 
   if (roles && !roles.includes(user.role)) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-        <ShieldOff className="h-10 w-10 text-brand-700" aria-hidden="true" />
-        <h1 className="font-heading font-bold text-2xl text-slate-900">Access denied</h1>
-        <p className="text-sm text-slate-600">Your role doesn&apos;t have access to this page.</p>
+      <div className="mx-auto w-full max-w-page flex-1 px-4 py-16 sm:px-6 lg:px-8">
+        <EmptyState
+          icon={Lock}
+          title="This page is for ward staff"
+          action={
+            <Link to="/incidents" className={buttonClass('secondary')}>
+              Go to issues
+            </Link>
+          }
+        >
+          Your account doesn&apos;t have access to it. If you work for the ward, ask an admin to
+          change your role.
+        </EmptyState>
       </div>
     );
   }

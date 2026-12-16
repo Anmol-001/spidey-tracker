@@ -36,11 +36,10 @@ export const SupportButton: React.FC<{ incident: Incident; user: AuthUser }> = (
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {mayToggle && (
           <Button
             variant={incident.supportedByMe ? 'primary' : 'outline'}
-            size="sm"
             aria-pressed={incident.supportedByMe}
             isLoading={support.isPending}
             onClick={() => support.mutate(!incident.supportedByMe)}
@@ -49,7 +48,7 @@ export const SupportButton: React.FC<{ incident: Incident; user: AuthUser }> = (
             {incident.supportedByMe ? 'You backed this' : 'Me too'}
           </Button>
         )}
-        <p className="text-sm text-slate-600" aria-live="polite">
+        <p className="max-w-[34rem] text-sm text-ink-muted" aria-live="polite">
           {supportText(incident, user.id)}
           {mayToggle &&
             !incident.supportedByMe &&

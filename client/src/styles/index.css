@@ -3,18 +3,91 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    @apply bg-slate-50 text-slate-900 font-sans;
+    @apply bg-white font-sans text-base text-ink antialiased;
+    font-stretch: 100%;
+  }
+
+  ::selection {
+    @apply bg-brand-100 text-ink;
+  }
+
+  /* Keyboard focus is always visible; pointer focus is not */
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-600 ring-offset-2 ring-offset-white;
+  }
+
+  /* Counts that line up in a column */
+  table {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-@layer utilities {
-  /* Raised white surface: cards, panels, list items */
-  .surface-card {
-    @apply bg-white border border-slate-200 shadow-sm;
+@layer components {
+  /* Page, section and issue titles: Anek's condensed width */
+  .heading-display {
+    @apply stretch-condensed font-semibold tracking-[-0.005em] text-ink;
   }
 
-  .surface-card-hover {
-    @apply transition-all duration-200 hover:border-brand-300 hover:shadow-md;
+  /* A text link inside running text */
+  .text-link {
+    @apply font-medium text-brand-700 underline decoration-brand-700/30 underline-offset-[3px] hover:decoration-brand-700;
+  }
+}
+
+/* ---- Leaflet: controls, popups and attribution in the CivicPulse style ---- */
+.leaflet-container {
+  @apply font-sans;
+  background: #eef1ef;
+}
+
+.leaflet-bar {
+  @apply overflow-hidden rounded-md border border-line-strong shadow-none !important;
+}
+
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  @apply h-8 w-8 border-line bg-white leading-8 text-ink;
+}
+
+.leaflet-bar a:hover {
+  @apply bg-mist;
+}
+
+.leaflet-popup-content-wrapper {
+  @apply rounded-md shadow-lg ring-1 ring-ink/10;
+}
+
+.leaflet-popup-content {
+  @apply m-3 text-sm leading-snug text-ink;
+}
+
+.leaflet-popup-tip {
+  @apply shadow-none;
+}
+
+.leaflet-container a.leaflet-popup-close-button {
+  @apply text-ink-faint;
+}
+
+.leaflet-control-attribution {
+  @apply text-[11px] text-ink-muted;
+}
+
+.leaflet-control-attribution a {
+  @apply text-ink-muted underline decoration-ink/20 underline-offset-2 hover:text-ink !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
   }
 }

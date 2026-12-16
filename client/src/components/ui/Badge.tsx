@@ -6,31 +6,32 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   size?: 'sm' | 'md';
 }
 
+/** A small rectangular plate, like a sign board: roles, account states and other short tags */
 export const Badge: React.FC<BadgeProps> = ({
   children,
   className,
-  variant = 'primary',
+  variant = 'secondary',
   size = 'md',
   ...props
 }) => {
   const variants = {
-    primary: 'bg-brand-50 text-brand-700 border-brand-200',
-    secondary: 'bg-slate-100 text-slate-700 border-slate-200',
-    success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    warning: 'bg-amber-50 text-amber-800 border-amber-200',
-    danger: 'bg-red-50 text-red-700 border-red-200',
-    info: 'bg-sky-50 text-sky-700 border-sky-200',
+    primary: 'bg-brand-100 text-brand-800',
+    secondary: 'bg-mist text-ink-muted ring-1 ring-inset ring-line',
+    success: 'bg-brand-600 text-white',
+    warning: 'bg-kerb text-ink',
+    danger: 'bg-brick-tint text-brick',
+    info: 'bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200',
   };
 
   const sizes = {
-    sm: 'text-[11px] px-2 py-0.5 font-medium',
-    md: 'text-xs px-2.5 py-1 font-semibold',
+    sm: 'h-5 px-1.5 text-xs',
+    md: 'h-6 px-2 text-[0.8125rem]',
   };
 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border transition-colors',
+        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded font-semibold stretch-semicondensed',
         variants[variant],
         sizes[size],
         className,

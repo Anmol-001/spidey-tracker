@@ -25,7 +25,7 @@ test('a resident registers, reports an issue with a photo and edits the report',
   await page
     .getByLabel('What happened?')
     .fill('Deep pothole just inside the park gate; cyclists keep falling into it.');
-  await page.getByLabel('Category', { exact: true }).selectOption('roads');
+  await page.getByRole('radio', { name: 'Roads & potholes' }).check();
   await page.getByRole('button', { name: 'Use my location' }).click();
   await expect(page.getByLabel('Latitude', { exact: true })).toHaveValue('40.7484');
   await expect(page.getByLabel('Longitude', { exact: true })).toHaveValue('-73.9857');

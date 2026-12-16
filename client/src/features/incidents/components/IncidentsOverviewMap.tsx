@@ -12,16 +12,26 @@ import {
 } from 'react-leaflet';
 import { divIcon, latLng, latLngBounds, type DivIcon, type LatLngBounds } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { STATUS_LABELS, type IncidentCluster, type IncidentStatus } from '../incident.types';
+import type { PathOptions } from 'leaflet';
+import type { IncidentCluster, IncidentStatus } from '../incident.types';
 import { toBbox } from '../geo';
+import { StatusPlate } from './IncidentBadges';
 
-const STATUS_COLORS: Record<IncidentStatus, string> = {
-  open: '#d97706',
-  in_progress: '#0284c7',
-  resolved: '#059669',
+/** Ink and teal from tailwind.config.ts (Leaflet paths take colours, not classes) */
+const INK = '#17302c';
+const TEAL = '#147a70';
+const KERB = '#f5b700';
+
+/**
+ * One marker per issue, in the status colours: solid yellow while it waits for the ward,
+ * a hollow teal ring while work is under way, solid teal once it is fixed.
+ */
+const MARKER_STYLES: Record<IncidentStatus, PathOptions> = {
+  open: { color: INK, weight: 1.5, fillColor: KERB, fillOpacity: 1 },
+  in_progress: { color: TEAL, weight: 3, fillColor: '#ffffff', fillOpacity: 1 },
+  resolved: { color: '#ffffff', weight: 2, fillColor: TEAL, fillOpacity: 1 },
 };
-/** brand-600 in tailwind.config.ts */
-const SCAN_COLOR = '#147a70';
+const SCAN_COLOR = TEAL;
 
 /** All of India: the view before the first issues load */
 const INDIA_VIEW = { center: [22.5, 79] as [number, number], zoom: 5 };
@@ -50,11 +60,11 @@ const clusterIcons = new Map<number, DivIcon>();
 function clusterIcon(count: number): DivIcon {
   let icon = clusterIcons.get(count);
   if (!icon) {
-    const size = count < 10 ? 32 : count < 100 ? 40 : 48;
+    const size = count < 10 ? 30 : count < 100 ? 38 : 46;
     icon = divIcon({
       className: '', // no default white box
       iconSize: [size, size],
-      html: `<span class="flex h-full w-full items-center justify-center rounded-full border-2 border-white bg-brand-600 text-xs font-bold text-white shadow-md">${count}<span class="sr-only"> issues, zoom in</span></span>`,
+      html: `<span class="flex h-full w-full items-center justify-center rounded-full bg-ink text-sm font-semibold text-white shadow-[0_0_0_2px_#fff,0_1px_4px_rgba(23,48,44,0.35)]">${count}<span class="sr-only"> issues, zoom in</span></span>`,
     });
     clusterIcons.set(count, icon);
   }
@@ -143,7 +153,7 @@ export const IncidentsOverviewMap: React.FC<IncidentsOverviewMapProps> = ({
   <MapContainer
     center={INDIA_VIEW.center}
     zoom={INDIA_VIEW.zoom}
-    className="h-[32rem] w-full rounded-xl border border-slate-200 z-0"
+    className="z-0 h-[26rem] w-full rounded-xl border border-line sm:h-[34rem]"
   >
     <TileLayer
       attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -176,19 +186,18 @@ export const IncidentsOverviewMap: React.FC<IncidentsOverviewMapProps> = ({
         <CircleMarker
           key={cluster.incident.id}
           center={[cluster.latitude, cluster.longitude]}
-          radius={9}
-          pathOptions={{
-            color: STATUS_COLORS[cluster.incident.status],
-            fillColor: STATUS_COLORS[cluster.incident.status],
-            fillOpacity: 0.6,
-          }}
+          radius={8}
+          pathOptions={MARKER_STYLES[cluster.incident.status]}
         >
           <Popup>
-            <div className="space-y-1">
-              <Link to={`/incidents/${cluster.incident.id}`} className="font-semibold">
+            <div className="max-w-[15rem] space-y-2">
+              <Link
+                to={`/incidents/${cluster.incident.id}`}
+                className="block text-[0.9375rem] font-semibold leading-snug !text-ink hover:underline"
+              >
                 {cluster.incident.title}
               </Link>
-              <div>{STATUS_LABELS[cluster.incident.status]}</div>
+              <StatusPlate status={cluster.incident.status} />
             </div>
           </Popup>
         </CircleMarker>
@@ -201,4 +210,34 @@ export const IncidentsOverviewMap: React.FC<IncidentsOverviewMapProps> = ({
     <FitToClusters clusters={clusters} scanning={!!scan} />
     {scan && <FitToScan scan={scan} />}
   </MapContainer>
+);
+
+/** What the map's marks mean */
+export const MapLegend: React.FC = () => (
+  <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
+    <li className="inline-flex items-center gap-1.5">
+      <span className="h-3 w-3 rounded-full border-[1.5px] border-ink bg-kerb" aria-hidden="true" />
+      Open
+    </li>
+    <li className="inline-flex items-center gap-1.5">
+      <span
+        className="h-3 w-3 rounded-full border-[3px] border-brand-600 bg-white"
+        aria-hidden="true"
+      />
+      In progress
+    </li>
+    <li className="inline-flex items-center gap-1.5">
+      <span className="h-3 w-3 rounded-full bg-brand-600" aria-hidden="true" />
+      Resolved
+    </li>
+    <li className="inline-flex items-center gap-1.5">
+      <span
+        className="flex h-4 w-4 items-center justify-center rounded-full bg-ink text-[9px] font-semibold text-white"
+        aria-hidden="true"
+      >
+        3
+      </span>
+      Several issues, select to zoom in
+    </li>
+  </ul>
 );

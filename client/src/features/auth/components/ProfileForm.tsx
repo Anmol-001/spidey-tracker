@@ -50,50 +50,62 @@ export const ProfileForm: React.FC<{ user: AuthUser }> = ({ user }) => {
         ),
       )}
       noValidate
-      className="space-y-4"
+      className="space-y-5"
     >
       {update.isError && <Alert>{getApiErrorMessage(update.error)}</Alert>}
-      {update.isSuccess && <Alert variant="info">Your changes were saved.</Alert>}
-      <Input
-        label="Username"
-        autoComplete="username"
-        error={errors.username?.message}
-        {...register('username')}
-      />
-      <Input
-        label="Email"
-        type="email"
-        autoComplete="email"
-        error={errors.email?.message}
-        {...register('email')}
-      />
-      <Input
-        label="New password (leave empty to keep the current one)"
-        type="password"
-        autoComplete="new-password"
-        error={errors.newPassword?.message}
-        {...register('newPassword')}
-      />
-      <Input
-        label="Confirm new password"
-        type="password"
-        autoComplete="new-password"
-        error={errors.confirmPassword?.message}
-        {...register('confirmPassword')}
-      />
-      <Input
-        label="Current password"
-        type="password"
-        autoComplete="current-password"
-        error={errors.currentPassword?.message}
-        {...register('currentPassword')}
-      />
-      <p className="text-xs text-slate-500">
-        Changing your password also signs you out on your other devices, usually within minutes.
-      </p>
-      <Button type="submit" isLoading={update.isPending}>
-        Save changes
-      </Button>
+      {update.isSuccess && <Alert variant="success">Your changes were saved.</Alert>}
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Input
+          label="Username"
+          autoComplete="username"
+          error={errors.username?.message}
+          {...register('username')}
+        />
+        <Input
+          label="Email"
+          type="email"
+          autoComplete="email"
+          error={errors.email?.message}
+          {...register('email')}
+        />
+      </div>
+      <fieldset className="space-y-4 border-t border-line pt-5">
+        <legend className="sr-only">Change password</legend>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Input
+            label="New password"
+            type="password"
+            autoComplete="new-password"
+            hint="Leave empty to keep your current one."
+            error={errors.newPassword?.message}
+            {...register('newPassword')}
+          />
+          <Input
+            label="Confirm new password"
+            type="password"
+            autoComplete="new-password"
+            hint="Type the new password again."
+            error={errors.confirmPassword?.message}
+            {...register('confirmPassword')}
+          />
+        </div>
+        <p className="text-sm text-ink-faint">
+          Changing your password also signs you out on your other devices, usually within minutes.
+        </p>
+      </fieldset>
+      <div className="space-y-5 border-t border-line pt-5">
+        <Input
+          label="Current password"
+          type="password"
+          autoComplete="current-password"
+          hint="Needed to save any change."
+          error={errors.currentPassword?.message}
+          {...register('currentPassword')}
+        />
+        <Button type="submit" isLoading={update.isPending}>
+          Save changes
+        </Button>
+      </div>
     </form>
   );
 };

@@ -93,7 +93,7 @@ Roads & potholes · Garbage & waste · Streetlights · Water supply · Drainage 
 
 - React 18 + Vite + TypeScript + Tailwind CSS, TanStack Query, React Hook Form + Zod
 - Leaflet maps: location picker, clustered overview, "Issues near me"
-- Accessible, light civic design; works on phones
+- Modern, minimal design set in Anek (Indian signage-style type); accessible and works on phones
 
 ## Quality
 

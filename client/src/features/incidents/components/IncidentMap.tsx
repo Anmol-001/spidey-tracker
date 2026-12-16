@@ -3,7 +3,7 @@ import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from 'rea
 import 'leaflet/dist/leaflet.css';
 
 // CircleMarker avoids Leaflet's default marker images, which bundlers fail to resolve
-const MARKER_STYLE = { color: '#147a70', fillColor: '#1f9488', fillOpacity: 0.5 };
+const MARKER_STYLE = { color: '#ffffff', weight: 3, fillColor: '#147a70', fillOpacity: 1 };
 /** All of India: the view until a point is picked */
 const INDIA_VIEW = { center: [22.5, 79] as [number, number], zoom: 4 };
 const POINT_ZOOM = 14;
@@ -52,7 +52,7 @@ export const IncidentMap: React.FC<IncidentMapProps> = ({ point, onPick, classNa
       center={valid ? [valid.latitude, valid.longitude] : INDIA_VIEW.center}
       zoom={valid ? POINT_ZOOM : INDIA_VIEW.zoom}
       scrollWheelZoom={!!onPick}
-      className={className ?? 'h-72 w-full rounded-lg border border-slate-200 z-0'}
+      className={className ?? 'z-0 h-72 w-full rounded-xl border border-line'}
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

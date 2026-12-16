@@ -4,6 +4,7 @@ import { Button, buttonClass } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Select';
 import { Alert } from '../../../components/ui/Alert';
 import { getApiErrorMessage } from '../../../utils/apiError';
+import { cn } from '../../../utils/cn';
 import type { AuthUser } from '../../auth/auth.types';
 import {
   canAssignIncident,
@@ -85,9 +86,9 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
   const needsProof = !hasResolutionPhoto(incident);
 
   return (
-    <section aria-labelledby="actions-heading" className="space-y-3">
-      <h2 id="actions-heading" className="font-heading font-semibold text-slate-900">
-        Actions
+    <section aria-labelledby="actions-heading" className="space-y-4 rounded-lg bg-mist p-4 sm:p-5">
+      <h2 id="actions-heading" className="text-sm font-semibold text-ink">
+        {verify ? 'Ward actions' : 'Your report'}
       </h2>
       {error && <Alert>{getApiErrorMessage(error)}</Alert>}
 
@@ -97,7 +98,6 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
             {statusActions.map((status) => (
               <Button
                 key={status}
-                size="sm"
                 variant={status === 'open' ? 'secondary' : 'primary'}
                 isLoading={updateStatus.isPending}
                 disabled={status === 'resolved' && needsProof}
@@ -112,7 +112,7 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
             ))}
           </div>
           {statusActions.includes('resolved') && needsProof && (
-            <p id="proof-hint" className="text-xs text-slate-600">
+            <p id="proof-hint" className="text-sm text-ink-muted">
               Add a photo of the finished work under “After the fix” to mark this resolved.
             </p>
           )}
@@ -140,7 +140,7 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
 
       {canAssign && (
         <form
-          className="flex flex-col sm:flex-row gap-2 sm:items-end"
+          className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:items-end"
           onSubmit={(e) => {
             e.preventDefault();
             resetErrors();
@@ -166,7 +166,12 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
                 ))}
             </Select>
           </div>
-          <Button type="submit" disabled={!responderId} isLoading={assign.isPending}>
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={!responderId}
+            isLoading={assign.isPending}
+          >
             Assign
           </Button>
         </form>
@@ -178,11 +183,11 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
         </Alert>
       )}
       {waitingForAssignee && statusActions.length === 0 && canAssign && (
-        <p className="text-xs text-slate-500">Assign a field officer before work can start.</p>
+        <p className="text-sm text-ink-muted">Assign a field officer before work can start.</p>
       )}
 
       {triage && (
-        <div className="grid grid-cols-1 gap-2">
+        <div className="grid grid-cols-1 gap-3 border-t border-line pt-4">
           <Select
             label="Severity"
             value={incident.severity}
@@ -217,7 +222,7 @@ export const IncidentActions: React.FC<IncidentActionsProps> = ({ incident, user
       )}
 
       {(canEdit || isAdmin) && (
-        <div className="flex flex-wrap gap-2">
+        <div className={cn('flex flex-wrap gap-2', verify && 'border-t border-line pt-4')}>
           {canEdit && (
             <Link to={`/incidents/${incident.id}/edit`} className={buttonClass('secondary', 'sm')}>
               Edit report
