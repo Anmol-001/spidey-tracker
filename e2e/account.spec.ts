@@ -23,7 +23,10 @@ test('a user renames their account, changes the password and stays signed in', a
   await page.getByLabel('Current password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Your changes were saved.')).toBeVisible();
-  await expect(page.getByRole('link', { name: username })).toBeVisible();
+  // The header's account menu shows the new name
+  await expect(
+    page.getByRole('button', { name: new RegExp(`${username}.*account menu`) }),
+  ).toBeVisible();
 
   // The old session was revoked, so surviving a reload proves the new one took over
   await page.reload();
