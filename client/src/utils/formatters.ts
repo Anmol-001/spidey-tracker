@@ -1,10 +1,10 @@
 /**
- * Formats a Date object or ISO string into a human-readable localized string.
+ * Formats a Date object or ISO string as a time of day with seconds (e.g. "14:05:09").
  */
 export function formatDateTime(dateInput?: string | Date): string {
   if (!dateInput) return 'N/A';
   const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -30,10 +30,38 @@ export function formatUptime(seconds?: number): string {
 }
 
 /**
- * Formats an ISO timestamp as a localized date and time (e.g. "3 Dec 2026, 14:05").
+ * Formats an ISO timestamp as a localized date and time (e.g. "3 Dec 2026, 2:05 pm").
  */
 export function formatTimestamp(iso: string): string {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
+  return new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(iso),
   );
+}
+
+/**
+ * A calendar day: "12 Dec", with the year when it is not this year ("12 Dec 2025").
+ */
+export function formatDay(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }),
+  }).format(date);
+}
+
+const RELATIVE = new Intl.RelativeTimeFormat('en-IN', { numeric: 'auto' });
+
+/**
+ * How long ago, for lists: "just now", "20 minutes ago", "yesterday", "4 days ago",
+ * then the day itself once it is more than a week old.
+ */
+export function formatRelative(iso: string, now: Date = new Date()): string {
+  const seconds = Math.round((new Date(iso).getTime() - now.getTime()) / 1000);
+  const ago = -seconds;
+  if (ago < 60) return 'just now';
+  if (ago < 3600) return RELATIVE.format(Math.round(seconds / 60), 'minute');
+  if (ago < 86400) return RELATIVE.format(Math.round(seconds / 3600), 'hour');
+  if (ago < 7 * 86400) return RELATIVE.format(Math.round(seconds / 86400), 'day');
+  return formatDay(iso, now);
 }

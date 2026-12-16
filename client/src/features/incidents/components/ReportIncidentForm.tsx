@@ -1,13 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router-dom';
-import { LocateFixed } from 'lucide-react';
-import { Input } from '../../../components/ui/Input';
-import { Select } from '../../../components/ui/Select';
+import { ImagePlus, LocateFixed, X } from 'lucide-react';
+import {
+  Input,
+  ERROR_TEXT_CLASS,
+  HINT_TEXT_CLASS,
+  LABEL_CLASS,
+} from '../../../components/ui/Input';
 import { Textarea } from '../../../components/ui/Textarea';
 import { Button } from '../../../components/ui/Button';
 import { Alert } from '../../../components/ui/Alert';
+import { cn } from '../../../utils/cn';
 import { getApiErrorMessage } from '../../../utils/apiError';
 import { reportIncidentSchema, type ReportIncidentValues } from '../incident.schemas';
 import {
@@ -16,6 +21,7 @@ import {
   MAX_ATTACHMENTS,
   type IncidentDetail,
 } from '../incident.types';
+import { CATEGORY_DETAILS } from '../categories';
 import { useCreateIncident, useUpdateIncident } from '../hooks/useIncidents';
 import { useLocateUser } from '../hooks/useLocateUser';
 import { uploadAttachment } from '../services/incident.api';
@@ -31,6 +37,52 @@ export interface ReportIncidentFormProps {
   /** Edit this incident instead of reporting a new one (photos are managed on its page) */
   incident?: IncidentDetail;
 }
+
+/** A titled part of the form, separated from the next by a hairline */
+const FormSection: React.FC<{ title: string; hint?: string; children: React.ReactNode }> = ({
+  title,
+  hint,
+  children,
+}) => (
+  <section className="space-y-4 border-t border-line pt-6">
+    <div className="space-y-1">
+      <h2 className="heading-display text-2xl">{title}</h2>
+      {hint && <p className="text-sm text-ink-muted">{hint}</p>}
+    </div>
+    {children}
+  </section>
+);
+
+/** Thumbnails of the photos picked for a new report, before it is sent */
+const PhotoPreview: React.FC<{ files: File[]; onRemove: (index: number) => void }> = ({
+  files,
+  onRemove,
+}) => {
+  const [urls, setUrls] = useState<string[]>([]);
+  useEffect(() => {
+    const next = files.map((file) => URL.createObjectURL(file));
+    setUrls(next);
+    return () => next.forEach((url) => URL.revokeObjectURL(url));
+  }, [files]);
+
+  return (
+    <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+      {urls.map((url, i) => (
+        <li key={url} className="relative">
+          <img src={url} alt="" className="aspect-square w-full rounded-lg bg-mist object-cover" />
+          <button
+            type="button"
+            onClick={() => onRemove(i)}
+            className="absolute right-1.5 top-1.5 rounded-full bg-ink/80 p-1 text-white hover:bg-ink"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="sr-only">Remove photo {i + 1}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident }) => {
   const navigate = useNavigate();
@@ -59,7 +111,7 @@ export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident
       : { address: '' },
   });
 
-  const [latitude, longitude] = watch(['latitude', 'longitude']);
+  const [latitude, longitude, category] = watch(['latitude', 'longitude', 'category']);
 
   const pick = ({ latitude: lat, longitude: lng }: MapPoint) => {
     setValue('latitude', lat, { shouldValidate: true });
@@ -97,47 +149,79 @@ export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident
     });
   };
 
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-      {mutation.isError && <Alert>{getApiErrorMessage(mutation.error)}</Alert>}
-      <Input
-        label="Title"
-        placeholder="e.g. Deep pothole outside the bus depot"
-        error={errors.title?.message}
-        {...register('title')}
-      />
-      <Textarea
-        label="What happened?"
-        placeholder="What is wrong, since when, and who it affects"
-        rows={4}
-        error={errors.description?.message}
-        {...register('description')}
-      />
-      <Select
-        label="Category"
-        defaultValue={incident?.category ?? ''}
-        error={errors.category?.message}
-        {...register('category')}
-      >
-        <option value="" disabled>
-          Choose a category
-        </option>
-        {INCIDENT_CATEGORIES.map((c) => (
-          <option key={c} value={c}>
-            {CATEGORY_LABELS[c]}
-          </option>
-        ))}
-      </Select>
+  const categoryError = errors.category?.message;
 
-      <fieldset className="space-y-2">
-        <legend className="text-xs font-medium text-slate-700">Location</legend>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-slate-500">
-            Click the map, use your location, or type the coordinates.
-          </p>
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-8">
+      {mutation.isError && <Alert>{getApiErrorMessage(mutation.error)}</Alert>}
+
+      <FormSection title="What is wrong?">
+        <fieldset
+          className="space-y-2"
+          aria-describedby={categoryError ? 'category-error' : undefined}
+        >
+          <legend className={cn(LABEL_CLASS, 'mb-2')}>Category</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {INCIDENT_CATEGORIES.map((c) => {
+              const Icon = CATEGORY_DETAILS[c].icon;
+              return (
+                <label
+                  key={c}
+                  className={cn(
+                    'relative flex min-h-[4.5rem] cursor-pointer flex-col justify-between gap-2 rounded-md border p-3 transition-colors',
+                    'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-600 has-[:focus-visible]:ring-offset-2',
+                    category === c
+                      ? 'border-brand-600 bg-brand-50 text-brand-800'
+                      : 'border-line-strong text-ink hover:border-ink-muted hover:bg-mist',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    value={c}
+                    className="absolute inset-0 cursor-pointer opacity-0"
+                    {...register('category')}
+                  />
+                  <Icon
+                    className={cn('h-5 w-5', category === c ? 'text-brand-700' : 'text-ink-muted')}
+                    aria-hidden="true"
+                  />
+                  <span className="text-sm font-semibold leading-tight">{CATEGORY_LABELS[c]}</span>
+                </label>
+              );
+            })}
+          </div>
+          {category && !categoryError && (
+            <p className={HINT_TEXT_CLASS}>{CATEGORY_DETAILS[category].hint}.</p>
+          )}
+          {categoryError && (
+            <p id="category-error" className={ERROR_TEXT_CLASS}>
+              {categoryError}
+            </p>
+          )}
+        </fieldset>
+
+        <Input
+          label="Title"
+          placeholder="e.g. Deep pothole outside the bus depot"
+          error={errors.title?.message}
+          {...register('title')}
+        />
+        <Textarea
+          label="What happened?"
+          placeholder="What is wrong, since when, and who it affects"
+          rows={4}
+          error={errors.description?.message}
+          {...register('description')}
+        />
+      </FormSection>
+
+      <FormSection
+        title="Where is it?"
+        hint="Tap the map, use your location, or type the coordinates."
+      >
+        <div className="space-y-2">
           <Button
-            type="button"
-            variant="secondary"
+            variant="outline"
             size="sm"
             isLoading={locating}
             onClick={() => void pickMyLocation()}
@@ -145,18 +229,23 @@ export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident
             {!locating && <LocateFixed className="h-4 w-4" aria-hidden="true" />}
             {locating ? 'Locating…' : 'Use my location'}
           </Button>
+          {locateError && (
+            <p role="alert" className={ERROR_TEXT_CLASS}>
+              {locateError}
+            </p>
+          )}
         </div>
-        {locateError && (
-          <p role="alert" className="text-xs text-red-600">
-            {locateError}
-          </p>
-        )}
-        <IncidentMap point={{ latitude, longitude }} onPick={pick} />
+        <IncidentMap
+          point={{ latitude, longitude }}
+          onPick={pick}
+          className="z-0 h-72 w-full rounded-xl border border-line sm:h-80"
+        />
         <div className="grid grid-cols-2 gap-3">
           <Input
             label="Latitude"
             type="number"
             step="any"
+            inputMode="decimal"
             error={errors.latitude?.message}
             {...register('latitude', { valueAsNumber: true })}
           />
@@ -164,6 +253,7 @@ export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident
             label="Longitude"
             type="number"
             step="any"
+            inputMode="decimal"
             error={errors.longitude?.message}
             {...register('longitude', { valueAsNumber: true })}
           />
@@ -174,32 +264,67 @@ export const ReportIncidentForm: React.FC<ReportIncidentFormProps> = ({ incident
           error={errors.address?.message}
           {...register('address')}
         />
-      </fieldset>
+      </FormSection>
 
       {!incident && (
-        <div className="space-y-1.5">
-          <label htmlFor="report-photos" className="text-xs font-medium text-slate-700">
-            Photos (optional, up to {MAX_ATTACHMENTS})
-          </label>
-          <input
-            id="report-photos"
-            type="file"
-            accept="image/*"
-            multiple
-            onChange={(e) => setPhotos(Array.from(e.target.files ?? []).slice(0, MAX_ATTACHMENTS))}
-            className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-slate-800"
-          />
+        <FormSection
+          title="Photos"
+          hint="A clear photo helps the ward find and judge the problem. Location data is removed before upload."
+        >
           {photos.length > 0 && (
-            <p className="text-xs text-slate-500">
-              {photos.length} selected. Location data is removed from photos before upload.
-            </p>
+            <PhotoPreview
+              files={photos}
+              onRemove={(index) => setPhotos((all) => all.filter((_, i) => i !== index))}
+            />
           )}
-        </div>
+          {photos.length < MAX_ATTACHMENTS && (
+            <label
+              htmlFor="report-photos"
+              className="flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-line-strong px-4 py-4 text-ink-muted transition-colors hover:border-brand-600 hover:bg-brand-50 hover:text-brand-800 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-600 has-[:focus-visible]:ring-offset-2"
+            >
+              <ImagePlus className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className="text-sm">
+                <span className="font-semibold text-ink">
+                  Photos (optional, up to {MAX_ATTACHMENTS})
+                </span>
+                <span className="block">
+                  {photos.length > 0
+                    ? `${photos.length} added. Add ${MAX_ATTACHMENTS - photos.length} more.`
+                    : 'Choose photos or take one with your camera.'}
+                </span>
+              </span>
+              <input
+                id="report-photos"
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                onChange={(e) => {
+                  const picked = Array.from(e.target.files ?? []);
+                  setPhotos((all) => [...all, ...picked].slice(0, MAX_ATTACHMENTS));
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          )}
+        </FormSection>
       )}
 
-      <Button type="submit" className="w-full" isLoading={mutation.isPending || uploading}>
-        {uploading ? 'Uploading photos…' : incident ? 'Save changes' : 'Submit report'}
-      </Button>
+      <div className="flex flex-col-reverse gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-ink-faint">
+          {incident
+            ? 'Your changes are recorded in the issue history.'
+            : 'You can edit your report while it is open.'}
+        </p>
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full sm:w-auto"
+          isLoading={mutation.isPending || uploading}
+        >
+          {uploading ? 'Uploading photos…' : incident ? 'Save changes' : 'Submit report'}
+        </Button>
+      </div>
     </form>
   );
 };

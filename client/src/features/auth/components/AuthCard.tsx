@@ -1,5 +1,4 @@
 import React from 'react';
-import { Card } from '../../../components/ui/Card';
 
 export interface AuthCardProps {
   title: string;
@@ -9,17 +8,17 @@ export interface AuthCardProps {
 }
 
 /**
- * Centered card shell shared by the login and registration screens
+ * Narrow centred column shared by the sign-in and registration screens
  */
 export const AuthCard: React.FC<AuthCardProps> = ({ title, subtitle, children, footer }) => (
-  <div className="flex-1 flex items-center justify-center px-4 py-12">
-    <Card hoverEffect={false} className="w-full max-w-md space-y-6">
-      <div className="space-y-1">
-        <h1 className="font-heading font-bold text-2xl text-slate-900">{title}</h1>
-        <p className="text-sm text-slate-600">{subtitle}</p>
+  <div className="flex-1 px-4 py-14 sm:py-24">
+    <div className="mx-auto w-full max-w-[25rem] space-y-8">
+      <div className="space-y-2">
+        <h1 className="heading-display text-4xl">{title}</h1>
+        <p className="text-ink-muted">{subtitle}</p>
       </div>
       {children}
-      <p className="text-xs text-slate-600 text-center">{footer}</p>
-    </Card>
+      <p className="border-t border-line pt-6 text-sm text-ink-muted">{footer}</p>
+    </div>
   </div>
 );

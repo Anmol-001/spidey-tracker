@@ -22,7 +22,7 @@ export const RegisterForm: React.FC = () => {
         registerUser.mutate({ username, email, password }),
       )}
       noValidate
-      className="space-y-4"
+      className="space-y-5"
     >
       {registerUser.isError && <Alert>{getApiErrorMessage(registerUser.error)}</Alert>}
       <Input
@@ -42,6 +42,11 @@ export const RegisterForm: React.FC = () => {
         label="Password"
         type="password"
         autoComplete="new-password"
+        hint={
+          errors.password
+            ? undefined
+            : 'At least 8 characters, with upper and lower case letters, a number and one of @$!%*?&'
+        }
         error={errors.password?.message}
         {...register('password')}
       />
@@ -52,7 +57,7 @@ export const RegisterForm: React.FC = () => {
         error={errors.confirmPassword?.message}
         {...register('confirmPassword')}
       />
-      <Button type="submit" className="w-full" isLoading={registerUser.isPending}>
+      <Button type="submit" size="lg" className="w-full" isLoading={registerUser.isPending}>
         Create account
       </Button>
     </form>

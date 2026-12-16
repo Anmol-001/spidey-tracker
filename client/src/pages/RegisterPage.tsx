@@ -13,7 +13,7 @@ export const RegisterPage: React.FC = () => {
       footer={
         <>
           Already registered?{' '}
-          <Link to="/login" state={location.state} className="text-brand-700 hover:underline">
+          <Link to="/login" state={location.state} className="text-link">
             Sign in
           </Link>
         </>

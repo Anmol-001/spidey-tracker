@@ -1,5 +1,5 @@
 import React from 'react';
-import { Select } from '../../../components/ui/Select';
+import { InlineSelect } from '../../../components/ui/Select';
 import {
   CATEGORY_LABELS,
   INCIDENT_CATEGORIES,
@@ -27,35 +27,42 @@ const FILTERS: {
   labels: Record<string, string>;
 }[] = [
   { key: 'status', label: 'Status', options: INCIDENT_STATUSES, labels: STATUS_LABELS },
+  { key: 'category', label: 'Category', options: INCIDENT_CATEGORIES, labels: CATEGORY_LABELS },
+  { key: 'severity', label: 'Severity', options: INCIDENT_SEVERITIES, labels: SEVERITY_LABELS },
   {
     key: 'verification',
     label: 'Verification',
     options: INCIDENT_VERIFICATIONS,
     labels: VERIFICATION_LABELS,
   },
-  { key: 'category', label: 'Category', options: INCIDENT_CATEGORIES, labels: CATEGORY_LABELS },
-  { key: 'severity', label: 'Severity', options: INCIDENT_SEVERITIES, labels: SEVERITY_LABELS },
 ];
 
+/** One row of compact filters; each shows its label inside the control */
 export const IncidentFiltersBar: React.FC<IncidentFiltersBarProps> = ({
   values,
   onChange,
   scopeOptions,
 }) => (
-  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-    <Select label="Show" value={values.scope} onChange={(e) => onChange('scope', e.target.value)}>
+  <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+    <InlineSelect
+      label="Show"
+      value={values.scope}
+      active={values.scope !== ''}
+      onChange={(e) => onChange('scope', e.target.value)}
+    >
       <option value="">All issues</option>
       {scopeOptions.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
         </option>
       ))}
-    </Select>
+    </InlineSelect>
     {FILTERS.map(({ key, label, options, labels }) => (
-      <Select
+      <InlineSelect
         key={key}
         label={label}
         value={values[key]}
+        active={values[key] !== ''}
         onChange={(e) => onChange(key, e.target.value)}
       >
         <option value="">All</option>
@@ -64,7 +71,7 @@ export const IncidentFiltersBar: React.FC<IncidentFiltersBarProps> = ({
             {labels[o]}
           </option>
         ))}
-      </Select>
+      </InlineSelect>
     ))}
   </div>
 );

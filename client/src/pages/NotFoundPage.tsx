@@ -1,28 +1,23 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { AlertOctagon, Home } from 'lucide-react';
 import { buttonClass } from '../components/ui/Button';
 
-export const NotFoundPage: React.FC = () => {
-  return (
-    <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-6">
-      <div className="h-20 w-20 rounded-2xl bg-brand-50 border border-brand-200 flex items-center justify-center text-brand-600">
-        <AlertOctagon className="h-10 w-10" />
+export const NotFoundPage: React.FC = () => (
+  <div className="mx-auto w-full max-w-page flex-1 px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
+    <div className="max-w-reading space-y-6">
+      <h1 className="heading-display text-5xl sm:text-6xl">This page doesn&apos;t exist</h1>
+      <p className="text-lg text-ink-muted">
+        The link may be old or mistyped. Issues stay at the address they were reported under, unless
+        an admin deleted them.
+      </p>
+      <div className="flex flex-wrap gap-3 pt-2">
+        <Link to="/incidents" className={buttonClass('primary', 'lg')}>
+          Go to issues
+        </Link>
+        <Link to="/" className={buttonClass('secondary', 'lg')}>
+          Home
+        </Link>
       </div>
-
-      <div className="space-y-2 max-w-md">
-        <h1 className="font-heading font-black text-4xl text-slate-900">
-          404 - Grid Sector Unreachable
-        </h1>
-        <p className="text-sm text-slate-600">
-          The requested coordinate or sector is outside monitored grid coverage.
-        </p>
-      </div>
-
-      <Link to="/" className={buttonClass()}>
-        <Home className="h-4 w-4" aria-hidden="true" />
-        Return to Command Center
-      </Link>
     </div>
-  );
-};
+  </div>
+);

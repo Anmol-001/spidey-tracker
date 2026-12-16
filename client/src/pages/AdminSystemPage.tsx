@@ -1,7 +1,8 @@
 import React from 'react';
 import { Alert } from '../components/ui/Alert';
-import { Card } from '../components/ui/Card';
 import { Spinner } from '../components/ui/Spinner';
+import { PageHeader } from '../components/ui/PageHeader';
+import { HealthStatusCard } from '../features/health/components/HealthStatusCard';
 import { useSystemMetrics } from '../features/health/hooks/useSystemMetrics';
 import { formatDateTime, formatUptime } from '../utils/formatters';
 
@@ -11,48 +12,51 @@ export const AdminSystemPage: React.FC = () => {
   const metrics = useSystemMetrics();
 
   return (
-    <div className="max-w-5xl w-full mx-auto px-4 py-10 space-y-6">
-      <div className="space-y-1">
-        <h1 className="font-heading font-bold text-2xl text-slate-900">System</h1>
-        <p className="text-sm text-slate-600">
-          Live readings from the server, updated every few seconds.
-        </p>
-      </div>
+    <div className="mx-auto w-full max-w-page space-y-12 px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+      <PageHeader
+        title="System"
+        description="Live readings from the server, updated every few seconds."
+      />
 
-      {!metrics ? (
-        <Spinner label="Waiting for live readings…" />
-      ) : (
-        <>
-          {metrics.status === 'degraded' && <Alert>The database is not answering.</Alert>}
-          <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {[
-              {
-                label: 'Database response',
-                value:
-                  metrics.databaseLatencyMs === null
-                    ? 'Unavailable'
-                    : `${metrics.databaseLatencyMs} ms`,
-              },
-              {
-                label: 'Event loop busy',
-                value: `${Math.round(metrics.eventLoopUtilization * 100)}%`,
-              },
-              { label: 'Live connections', value: metrics.liveConnections.toLocaleString() },
-              { label: 'Memory (process)', value: megabytes(metrics.memoryRssBytes) },
-              { label: 'Memory (JS heap)', value: megabytes(metrics.heapUsedBytes) },
-              { label: 'Uptime', value: formatUptime(metrics.uptime) },
-            ].map((tile) => (
-              <Card key={tile.label} hoverEffect={false} className="p-4">
-                <dt className="text-xs text-slate-600">{tile.label}</dt>
-                <dd className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
-                  {tile.value}
-                </dd>
-              </Card>
-            ))}
-          </dl>
-          <p className="text-xs text-slate-500">Last reading at {formatDateTime(metrics.at)}</p>
-        </>
-      )}
+      <section aria-labelledby="readings-heading" className="space-y-5">
+        <h2 id="readings-heading" className="heading-display text-2xl">
+          Live readings
+        </h2>
+        {!metrics ? (
+          <Spinner label="Waiting for live readings…" className="justify-start px-0 py-6" />
+        ) : (
+          <>
+            {metrics.status === 'degraded' && <Alert>The database is not answering.</Alert>}
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-8 border-t border-line pt-6 sm:grid-cols-3">
+              {[
+                {
+                  label: 'Database response',
+                  value:
+                    metrics.databaseLatencyMs === null
+                      ? 'Unavailable'
+                      : `${metrics.databaseLatencyMs} ms`,
+                },
+                {
+                  label: 'Event loop busy',
+                  value: `${Math.round(metrics.eventLoopUtilization * 100)}%`,
+                },
+                { label: 'Live connections', value: metrics.liveConnections.toLocaleString() },
+                { label: 'Memory (process)', value: megabytes(metrics.memoryRssBytes) },
+                { label: 'Memory (JS heap)', value: megabytes(metrics.heapUsedBytes) },
+                { label: 'Uptime', value: formatUptime(metrics.uptime) },
+              ].map((tile) => (
+                <div key={tile.label} className="min-w-0">
+                  <dt className="text-sm text-ink-muted">{tile.label}</dt>
+                  <dd className="mt-1 text-3xl font-semibold text-ink">{tile.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-sm text-ink-faint">Last reading at {formatDateTime(metrics.at)}</p>
+          </>
+        )}
+      </section>
+
+      <HealthStatusCard />
     </div>
   );
 };

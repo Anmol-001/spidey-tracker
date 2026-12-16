@@ -1,13 +1,17 @@
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { ChevronDown, UserX } from 'lucide-react';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Pagination } from '../components/ui/Pagination';
-import { Select } from '../components/ui/Select';
+import { InlineSelect } from '../components/ui/Select';
 import { Spinner } from '../components/ui/Spinner';
-import { Badge } from '../components/ui/Badge';
+import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
+import { StatusIndicator } from '../components/ui/StatusIndicator';
 import { getApiErrorMessage } from '../utils/apiError';
-import { formatTimestamp } from '../utils/formatters';
+import { formatDay } from '../utils/formatters';
+import { cn } from '../utils/cn';
 import { useAuth } from '../features/auth/hooks/useAuth';
 import { ROLE_LABELS, type UserRole } from '../features/auth/auth.types';
 import { useUpdateUser, useUsers } from '../features/users/hooks/useUsers';
@@ -37,33 +41,36 @@ export const AdminUsersPage: React.FC = () => {
     });
 
   return (
-    <div className="max-w-5xl w-full mx-auto px-4 py-10 space-y-6">
-      <div className="space-y-1">
-        <h1 className="font-heading font-bold text-2xl text-slate-900">Users</h1>
-        <p className="text-sm text-slate-600">
-          Make residents field officers or admins, or deactivate accounts. Deactivation signs the
-          user out immediately.
-        </p>
-      </div>
+    <div className="mx-auto w-full max-w-page space-y-8 px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+      <PageHeader
+        title="Users"
+        description="Make residents field officers or admins, or deactivate accounts. Deactivation signs the user out immediately."
+      />
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Select label="Role" value={role ?? ''} onChange={(e) => setParam('role', e.target.value)}>
+      <div className="flex flex-wrap gap-2 border-b border-line pb-4">
+        <InlineSelect
+          label="Role"
+          value={role ?? ''}
+          active={!!role}
+          onChange={(e) => setParam('role', e.target.value)}
+        >
           <option value="">All roles</option>
           {ROLES.map((r) => (
             <option key={r} value={r}>
               {ROLE_LABELS[r]}
             </option>
           ))}
-        </Select>
-        <Select
+        </InlineSelect>
+        <InlineSelect
           label="Status"
           value={isActive ?? ''}
+          active={!!isActive}
           onChange={(e) => setParam('isActive', e.target.value)}
         >
           <option value="">Any</option>
           <option value="true">Active</option>
           <option value="false">Deactivated</option>
-        </Select>
+        </InlineSelect>
       </div>
 
       {updateUser.isError && <Alert>{getApiErrorMessage(updateUser.error)}</Alert>}
@@ -73,76 +80,101 @@ export const AdminUsersPage: React.FC = () => {
       ) : isError ? (
         <Alert>{getApiErrorMessage(error)}</Alert>
       ) : data.items.length === 0 ? (
-        <p className="text-sm text-slate-600 py-10 text-center">No users match these filters.</p>
+        <EmptyState icon={UserX} title="No users match these filters">
+          Change the role or status above to see more accounts.
+        </EmptyState>
       ) : (
-        <>
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className={isFetching ? 'w-full text-sm opacity-60' : 'w-full text-sm'}>
-              <thead className="bg-white text-left text-xs text-slate-600">
-                <tr>
-                  <th scope="col" className="px-4 py-3 font-medium">
+        <div className="space-y-6">
+          <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <table
+              className={cn(
+                'w-full min-w-[34rem] text-[0.9375rem] transition-opacity',
+                isFetching && 'opacity-60',
+              )}
+            >
+              <thead className="text-left text-sm text-ink-muted">
+                <tr className="border-b border-line">
+                  <th scope="col" className="py-2.5 pr-4 font-medium">
                     User
                   </th>
-                  {/* Hidden on phones so the role and status controls fit without scrolling */}
-                  <th scope="col" className="hidden sm:table-cell px-4 py-3 font-medium">
+                  {/* Hidden on phones so the role and status controls fit */}
+                  <th scope="col" className="hidden py-2.5 pr-4 font-medium sm:table-cell">
                     Joined
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th scope="col" className="py-2.5 pr-4 font-medium">
                     Role
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th scope="col" className="py-2.5 font-medium">
                     Status
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-line">
                 {data.items.map((u) => {
                   const isSelf = u.id === me?.id;
                   const busy = updateUser.isPending && updateUser.variables.id === u.id;
                   return (
-                    <tr key={u.id} className="bg-slate-50">
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-slate-900">
-                          {u.username} {isSelf && <span className="text-slate-500">(you)</span>}
+                    <tr key={u.id} className={u.isActive ? undefined : 'text-ink-faint'}>
+                      <td className="py-3 pr-4">
+                        <div className="flex items-center gap-3">
+                          <span
+                            aria-hidden="true"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-mist text-sm font-semibold uppercase text-ink-muted"
+                          >
+                            {u.username.slice(0, 1)}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate font-semibold text-ink">
+                              {u.username}{' '}
+                              {isSelf && <span className="font-normal text-ink-faint">(you)</span>}
+                            </div>
+                            <div className="truncate text-sm text-ink-muted">{u.email}</div>
+                          </div>
                         </div>
-                        <div className="text-xs text-slate-500">{u.email}</div>
                       </td>
-                      <td className="hidden sm:table-cell px-4 py-3 text-slate-600">
-                        {formatTimestamp(u.createdAt)}
+                      <td className="hidden whitespace-nowrap py-3 pr-4 text-sm text-ink-muted sm:table-cell">
+                        {formatDay(u.createdAt)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="py-3 pr-4">
                         <label className="sr-only" htmlFor={`role-${u.id}`}>
                           Role for {u.username}
                         </label>
-                        <select
-                          id={`role-${u.id}`}
-                          value={u.role}
-                          disabled={isSelf || busy}
-                          title={isSelf ? 'You cannot change your own role' : undefined}
-                          onChange={(e) =>
-                            updateUser.mutate({
-                              id: u.id,
-                              changes: { role: e.target.value as UserRole },
-                            })
-                          }
-                          className="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1 text-sm text-slate-900 disabled:opacity-50"
-                        >
-                          {ROLES.map((r) => (
-                            <option key={r} value={r}>
-                              {ROLE_LABELS[r]}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="relative inline-flex">
+                          <select
+                            id={`role-${u.id}`}
+                            value={u.role}
+                            disabled={isSelf || busy}
+                            title={isSelf ? 'You cannot change your own role' : undefined}
+                            onChange={(e) =>
+                              updateUser.mutate({
+                                id: u.id,
+                                changes: { role: e.target.value as UserRole },
+                              })
+                            }
+                            className="h-8 cursor-pointer appearance-none rounded-md border border-line-strong bg-white pl-2.5 pr-8 text-sm font-medium text-ink hover:border-ink-muted disabled:cursor-not-allowed disabled:border-line disabled:bg-mist disabled:text-ink-muted"
+                          >
+                            {ROLES.map((r) => (
+                              <option key={r} value={r}>
+                                {ROLE_LABELS[r]}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown
+                            className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+                            aria-hidden="true"
+                          />
+                        </div>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <Badge variant={u.isActive ? 'success' : 'danger'} size="sm">
-                            {u.isActive ? 'Active' : 'Deactivated'}
-                          </Badge>
+                      <td className="py-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <StatusIndicator
+                            status={u.isActive ? 'online' : 'offline'}
+                            label={u.isActive ? 'Active' : 'Deactivated'}
+                          />
                           {!isSelf && (
                             <Button
                               size="sm"
-                              variant="ghost"
+                              variant={u.isActive ? 'ghost' : 'secondary'}
                               isLoading={busy}
                               onClick={() =>
                                 updateUser.mutate({
@@ -165,8 +197,9 @@ export const AdminUsersPage: React.FC = () => {
           <Pagination
             pagination={data.pagination}
             onPageChange={(next) => setParam('page', String(next))}
+            noun={['user', 'users']}
           />
-        </>
+        </div>
       )}
     </div>
   );

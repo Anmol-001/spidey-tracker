@@ -1,15 +1,21 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { List, ListFilter, Map as MapIcon, SearchX } from 'lucide-react';
 import { Button, buttonClass } from '../components/ui/Button';
 import { Alert } from '../components/ui/Alert';
-import { Spinner } from '../components/ui/Spinner';
-import { Select } from '../components/ui/Select';
+import { InlineSelect } from '../components/ui/Select';
 import { Pagination } from '../components/ui/Pagination';
+import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { getApiErrorMessage } from '../utils/apiError';
+import { cn } from '../utils/cn';
 import { useAuth } from '../features/auth/hooks/useAuth';
 import { useIncidents } from '../features/incidents/hooks/useIncidents';
-import { IncidentListItem } from '../features/incidents/components/IncidentListItem';
+import {
+  IncidentListItem,
+  IncidentListSkeleton,
+} from '../features/incidents/components/IncidentListItem';
 import { IncidentsMapView } from '../features/incidents/components/IncidentsMapView';
 import {
   IncidentFiltersBar,
@@ -33,6 +39,8 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
 export const IncidentsPage: React.FC = () => {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
+  // Phones keep the filters folded away until asked for
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const status = pick(params.get('status'), INCIDENT_STATUSES);
   const verification = pick(params.get('verification'), INCIDENT_VERIFICATIONS);
@@ -55,6 +63,8 @@ export const IncidentsPage: React.FC = () => {
     ...(user && scope === 'reported' && { createdBy: user.id }),
     ...(user && scope === 'assigned' && { assignedTo: user.id }),
   };
+  const activeFilters = [status, verification, category, severity, scope].filter(Boolean).length;
+
   // The map view loads its own clusters
   const { data, isPending, isError, error, isFetching, refetch } = useIncidents(
     { ...filters, page, ...(sort !== 'newest' && { sort }) },
@@ -72,51 +82,54 @@ export const IncidentsPage: React.FC = () => {
     });
 
   const onFilterChange = (key: FilterKey, value: string) => update({ [key]: value, page: null });
+  const clearFilters = () =>
+    update({
+      status: null,
+      verification: null,
+      category: null,
+      severity: null,
+      scope: null,
+      page: null,
+    });
 
   return (
-    <div className="max-w-4xl w-full mx-auto px-4 py-10 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-heading font-bold text-2xl text-slate-900">Issues</h1>
-          <p className="text-sm text-slate-600">
-            Problems residents have reported. Back the ones that affect you too.
-          </p>
-        </div>
-        <Link to="/incidents/new" className={buttonClass('primary', 'sm', 'shrink-0')}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Report an issue
-        </Link>
-      </div>
-
-      <IncidentFiltersBar
-        values={{
-          scope: scope ?? '',
-          status: status ?? '',
-          verification: verification ?? '',
-          category: category ?? '',
-          severity: severity ?? '',
-        }}
-        onChange={onFilterChange}
-        scopeOptions={scopeOptions}
+    <div className="mx-auto w-full max-w-page space-y-6 px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+      <PageHeader
+        title="Issues"
+        description="Problems residents have reported. Back the ones that affect you too, so the ward sees what matters most."
       />
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div role="group" aria-label="View" className="flex gap-2">
-          {(['list', 'map'] as const).map((view) => (
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <SegmentedControl
+              label="View"
+              value={isMapView ? 'map' : 'list'}
+              onChange={(view) => update({ view: view === 'map' ? 'map' : null, page: null })}
+              options={[
+                { value: 'list', label: 'List', icon: List },
+                { value: 'map', label: 'Map', icon: MapIcon },
+              ]}
+            />
             <Button
-              key={view}
+              variant="secondary"
               size="sm"
-              variant={(view === 'map') === isMapView ? 'primary' : 'secondary'}
-              aria-pressed={(view === 'map') === isMapView}
-              onClick={() => update({ view: view === 'map' ? 'map' : null, page: null })}
+              className="h-9 sm:hidden"
+              aria-expanded={filtersOpen}
+              aria-controls="issue-filters"
+              onClick={() => setFiltersOpen((open) => !open)}
             >
-              {view === 'map' ? 'Map' : 'List'}
+              <ListFilter className="h-4 w-4" aria-hidden="true" />
+              Filters
+              {activeFilters > 0 && (
+                <span className="rounded bg-brand-600 px-1.5 text-xs leading-5 text-white">
+                  {activeFilters}
+                </span>
+              )}
             </Button>
-          ))}
-        </div>
-        {!isMapView && (
-          <div className="w-44">
-            <Select
+          </div>
+          {!isMapView && (
+            <InlineSelect
               label="Sort"
               value={sort}
               onChange={(e) =>
@@ -128,15 +141,39 @@ export const IncidentsPage: React.FC = () => {
                   {SORT_LABELS[s]}
                 </option>
               ))}
-            </Select>
+            </InlineSelect>
+          )}
+        </div>
+
+        <div id="issue-filters" className={cn(filtersOpen ? 'block' : 'hidden', 'sm:block')}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <IncidentFiltersBar
+              values={{
+                scope: scope ?? '',
+                status: status ?? '',
+                verification: verification ?? '',
+                category: category ?? '',
+                severity: severity ?? '',
+              }}
+              onChange={onFilterChange}
+              scopeOptions={scopeOptions}
+            />
+            {activeFilters > 0 && (
+              <Button variant="ghost" size="sm" className="h-9 self-start" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       {isMapView ? (
         <IncidentsMapView filters={filters} />
       ) : isPending ? (
-        <Spinner label="Loading issues…" />
+        <div role="status">
+          <span className="sr-only">Loading issues…</span>
+          <IncidentListSkeleton />
+        </div>
       ) : isError ? (
         <div className="space-y-3">
           <Alert>{getApiErrorMessage(error)}</Alert>
@@ -145,10 +182,38 @@ export const IncidentsPage: React.FC = () => {
           </Button>
         </div>
       ) : data.items.length === 0 ? (
-        <p className="text-sm text-slate-600 py-10 text-center">No issues match these filters.</p>
+        activeFilters > 0 ? (
+          <EmptyState
+            icon={SearchX}
+            title={
+              scope === 'reported' && activeFilters === 1 ? 'Nothing reported yet' : 'No matches'
+            }
+            action={
+              <Button variant="secondary" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            }
+          >
+            {scope === 'reported' && activeFilters === 1
+              ? 'Issues you report show up here, so you can follow them until they are fixed.'
+              : 'No issues match these filters. Clear them to see every issue.'}
+          </EmptyState>
+        ) : (
+          <EmptyState
+            title="No issues reported yet"
+            action={
+              <Link to="/incidents/new" className={buttonClass('primary')}>
+                Report the first one
+              </Link>
+            }
+          >
+            Seen a pothole, a dark streetlight or a missed garbage pickup? Report it and it shows up
+            here for your whole ward.
+          </EmptyState>
+        )
       ) : (
-        <>
-          <ul className={isFetching ? 'space-y-3 opacity-60 transition-opacity' : 'space-y-3'}>
+        <div className="space-y-6">
+          <ul className={cn('border-t border-line transition-opacity', isFetching && 'opacity-60')}>
             {data.items.map((incident) => (
               <IncidentListItem key={incident.id} incident={incident} />
             ))}
@@ -156,8 +221,9 @@ export const IncidentsPage: React.FC = () => {
           <Pagination
             pagination={data.pagination}
             onPageChange={(next) => update({ page: String(next) })}
+            noun={['issue', 'issues']}
           />
-        </>
+        </div>
       )}
     </div>
   );

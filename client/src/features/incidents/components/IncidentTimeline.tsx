@@ -62,14 +62,31 @@ export const IncidentTimeline: React.FC<IncidentTimelineProps> = ({ incident, cu
   ];
 
   return (
-    <ol className="relative border-l border-slate-200 ml-2 space-y-4">
-      {events.map((event) => (
-        <li key={event.key} className="ml-4">
-          <span className="absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full bg-brand-600/80 border border-slate-100" />
-          <p className="text-sm text-slate-800">{event.text}</p>
-          <time dateTime={event.at} className="text-xs text-slate-500">
-            {formatTimestamp(event.at)}
-          </time>
+    <ol className="space-y-0">
+      {events.map((event, i) => (
+        <li
+          key={event.key}
+          className="relative grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3 pb-4 last:pb-0"
+        >
+          {/* The rail: a dot per event, joined by a hairline */}
+          <span className="relative flex justify-center" aria-hidden="true">
+            <span
+              className={
+                i === events.length - 1
+                  ? 'mt-1.5 h-2.5 w-2.5 rounded-full bg-ink'
+                  : 'mt-1.5 h-2.5 w-2.5 rounded-full border-2 border-line-strong bg-white'
+              }
+            />
+            {i < events.length - 1 && (
+              <span className="absolute bottom-[-0.25rem] top-5 w-px bg-line" />
+            )}
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm leading-snug text-ink">{event.text}</p>
+            <time dateTime={event.at} className="text-xs text-ink-faint">
+              {formatTimestamp(event.at)}
+            </time>
+          </div>
         </li>
       ))}
     </ol>

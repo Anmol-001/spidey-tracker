@@ -1,37 +1,32 @@
-import React, { forwardRef, useId } from 'react';
+import React, { forwardRef } from 'react';
 import { cn } from '../../utils/cn';
-import { FIELD_CLASS, FIELD_ERROR_CLASS } from './Input';
+import { FIELD_CLASS, FIELD_ERROR_CLASS, FieldFrame, useFieldIds, type FieldProps } from './Input';
 
-export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
-  label: string;
-  error?: string | undefined;
-}
+export interface TextareaProps
+  extends React.TextareaHTMLAttributes<HTMLTextAreaElement>, FieldProps {}
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
-  ({ label, error, className, id, ...props }, ref) => {
-    const generatedId = useId();
-    const fieldId = id ?? generatedId;
-    const errorId = `${fieldId}-error`;
+  ({ label, error, hint, className, id, ...props }, ref) => {
+    const { fieldId, errorId, hintId, describedBy } = useFieldIds(id, error, hint);
 
     return (
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={fieldId} className="text-xs font-medium text-slate-700">
-          {label}
-        </label>
+      <FieldFrame
+        label={label}
+        error={error}
+        hint={hint}
+        fieldId={fieldId}
+        errorId={errorId}
+        hintId={hintId}
+      >
         <textarea
           ref={ref}
           id={fieldId}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          className={cn(FIELD_CLASS, error && FIELD_ERROR_CLASS, className)}
+          aria-describedby={describedBy}
+          className={cn(FIELD_CLASS, 'py-2 leading-relaxed', error && FIELD_ERROR_CLASS, className)}
           {...props}
         />
-        {error && (
-          <p id={errorId} className="text-xs text-red-600">
-            {error}
-          </p>
-        )}
-      </div>
+      </FieldFrame>
     );
   },
 );
